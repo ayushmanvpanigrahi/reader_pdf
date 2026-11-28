@@ -55,9 +55,7 @@ class _SurroundingContextPanelState extends State<SurroundingContextPanel> {
                   child: Row(
                     children: [
                       Icon(
-                        widget.expanded
-                            ? Icons.expand_less
-                            : Icons.expand_more,
+                        widget.expanded ? Icons.expand_less : Icons.expand_more,
                         size: ControlSize.iconMd,
                         color: colors.onSurfaceVariant,
                       ),
@@ -87,7 +85,9 @@ class _SurroundingContextPanelState extends State<SurroundingContextPanel> {
         if (widget.expanded) ...[
           const SizedBox(height: Space.xs),
           Container(
-            constraints: BoxConstraints(maxHeight: math.max(96.0, panelMaxHeight)),
+            constraints: BoxConstraints(
+              maxHeight: math.max(96.0, panelMaxHeight),
+            ),
             padding: const EdgeInsets.all(Space.lg),
             decoration: BoxDecoration(
               color: colors.surfaceContainerHigh,

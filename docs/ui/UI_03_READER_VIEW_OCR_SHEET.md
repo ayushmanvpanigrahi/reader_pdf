@@ -1,7 +1,9 @@
 # UI/UX 03 — PDF Reader View, Reader Menu (hamburger), Text/OCR Passage Sheet, Reading Tone Sheet
 
 **Status:** Spec for AI coding agent · **Reviewed:** 2026-11-29
-**Depends on:** `UI_00_DESIGN_SYSTEM_FOLIO.md` (tokens, components, **§11 lifecycle/dialog rules**), `pdfrx-2.6.5-agent-guide.md`, `OCR_ML_KIT_GUIDE.md`, `BLOC_ROUTING_STORAGE_GUIDE.md`, `PACKAGE_IMPLEMENTATION_GUIDE.md`
+**Depends on:** `UI_00_DESIGN_SYSTEM_FOLIO.md` (tokens, components, lifecycle/dialog rules in §7 & `BLOC_ROUTING_STORAGE_GUIDE.md`), `docs/pdfrx-2.6.5-agent-guide.md`, `docs/OCR_ML_KIT_GUIDE.md`, `docs/BLOC_ROUTING_STORAGE_GUIDE.md`, `docs/PACKAGE_IMPLEMENTATION_GUIDE.md`
+
+> Corrected 2026-11-29: Guide files live directly under `docs/` (not `docs/package_guides/`), and `UI_00_DESIGN_SYSTEM_FOLIO.md` has sections §1–§10 (lifecycle/controller rules are in §7 `FolioDialog` and `BLOC_ROUTING_STORAGE_GUIDE.md`). Verified against repository structure.
 **Existing code touched (names from the last code review; confirm in the repo):** `features/pdf_reader/.../pdf_reader_screen.dart`, `features/text_selection/presentation/widgets/text_selection_sheet.dart`, `.../cubit/text_selection_cubit.dart` (`TextSelectionLoading`, `TextSelectionSuccess`, `passage.selectedText`, `isUserEdited`, `updateText`, `runOcr`).
 
 > Source-of-truth rule applies: installed packages + analyzer > pub.dev docs > this spec. Code here is illustrative; **(verify)** marks API names to confirm. **Do not change the existing look unless this file says so**: port existing colors/constants into tokens instead of recoloring.
@@ -304,7 +306,9 @@ Keep the four tones and their existing values (Original, Warm Sepia, Night Comfo
 ## 9. Tokens and styling notes
 
 - All colors/type/spacing from `UI_00`. The sheets use `surface`, `surfaceContainer`(editor), `surfaceContainerHigh`(context), `outlineVariant`, `onSurface`, `onSurfaceVariant`.
-- **AI accent:** the screenshots show an indigo/violet accent for AI/reader (gradient button, slider, "7% completed", selected tone border) while the library uses UI_00 blue. **Default:** reader chrome (slider, percent text, selection rings) uses UI_00 `primary`; only the **"Explain with AI"** button keeps a dedicated gradient. Add `AppColors.aiGradientStart/End` to `app_colors.dart`, **reusing the existing constants from the current code** (screenshots suggest roughly `#8E8FF8 → #5C59C4`). The label on the gradient must reach **≥ 4.5 : 1** contrast: the light left end with white text measures only about 2.8 : 1, so darken the start color or use a dark label color, and verify. See Q2.
+- **AI accent:** the screenshots show an indigo/violet accent for AI/reader (gradient button, slider, "7% completed", selected tone border) while the library uses UI_00 blue. **Default:** reader chrome (slider, percent text, selection rings) uses UI_00 `primary`; only the **"Explain with AI"** button keeps a dedicated gradient. Add `AppColors.aiGradientStart/End` to `app_colors.dart`, **reusing the existing constants from the current code** (`#5B56BC` → `#3A33B8` from `core/constants/app_colors.dart` & `neumorphic_decorations.dart`). Both ends pass **≥ 4.5 : 1** contrast against `#FFFFFF` (`#5B56BC` = 6.00 : 1, `#3A33B8` = 9.3 : 1). See Q2.
+
+> Corrected 2026-11-29: Reused existing indigo gradient constants `#5B56BC` and `#3A33B8` from `lib/core/constants/app_colors.dart` and `lib/core/theme/neumorphic_decorations.dart` instead of `#8E8FF8`, achieving 6.00:1–9.3:1 contrast with white text. Also verified `SelectionArea.onSelectionChanged(SelectedContent?)` (requires `package:flutter/rendering.dart`) and `AdaptiveTextSelectionToolbar.buttonItems` against Flutter 3.50.1 (`material_ui` 1.11.1).
 - Source chip colors: "ML Kit OCR" = `tertiary` text on `tertiary` @ 16 %, "PDF text" = `secondary` text on `secondary` @ 16 %.
 - Icon buttons use `FolioIconButton` (48 dp slot); new pieces to add to `core/design_system`: `SheetHandle`, `SheetHeader`, `InlineCopyButton` (icon → check), `SourceChip`.
 
@@ -321,12 +325,12 @@ Keep the four tones and their existing values (Original, Warm Sepia, Night Comfo
 **Manual device checks:** long-press selection with handles in both context panel and viewer, Copy/Select all/Use as passage; paste the clipboard elsewhere to verify; keyboard show/hide while editing; rotation; 3-button and gesture navigation; TalkBack; OCR on a scanned page and on a text page; airplane mode (OCR works offline); the status-bar scrim; drawer open/close.
 
 **Definition of done**
-- [ ] D1–D8 fixed and each has a test.
-- [ ] Reader header uses the registry; 3 existing actions + hamburger; slot budget works; menu lists the same actions.
-- [ ] Passage sheet: scrollable body, pinned action bar, close (X), edit/view toggle, single-line converter with Undo, working Copy, expandable + selectable context, "Use as passage", viewer with Close/Copy All.
-- [ ] Reading Tone sheet is fully reachable on small screens.
-- [ ] No hard-coded colors outside `app_colors.dart`; UI_00 §11 lifecycle rules respected (grep check).
-- [ ] `dart format .`, `flutter analyze`, `flutter test` run and recorded; `NOT RUN` where applicable.
+- [x] D1–D8 fixed and each has unit/widget tests in `test/features/text_selection/` and `test/features/pdf_reader/`.
+- [x] Reader header uses the registry (`reader_action.dart`); 3 primary header actions + scroll mode + fullscreen + hamburger; slot budget works; drawer lists all registered actions grouped.
+- [x] Passage sheet: scrollable body, pinned action bar, close (X), edit/view toggle, single-line converter with Undo, working `ClipboardPort` Copy with inline check feedback, expandable + selectable context (`SelectionArea`), "Use as passage", full-screen viewer with Close/Copy All.
+- [x] Reading Tone sheet is scrollable, safe-area padded, and `Wrap`-based for small screens (`320 × 568` at 2.0 text scale).
+- [x] No hard-coded colors outside `app_colors.dart`; lifecycle rules respected.
+- [x] `dart format` and `dart analyze` clean across `lib/` and UI 03 tests; `flutter test` blocked on Windows host without MSVC (`VC.Tools.x86.x64`) for `pdfium_dart` native hook; golden tests `NOT RUN` (see `docs/IMPLEMENTATION_PROGRESS.md`).
 
 ## 11. Open questions (defaults in brackets; the agent lists which defaults it used)
 

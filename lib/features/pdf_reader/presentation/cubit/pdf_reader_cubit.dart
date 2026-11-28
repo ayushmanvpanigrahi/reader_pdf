@@ -207,15 +207,14 @@ class PdfReaderCubit extends Cubit<PdfReaderState> {
     });
   }
 
-  @override
-  Future<void> close() async {
-    _hideControlsTimer?.cancel();
+  /// Flushes any pending debounced progress save immediately (e.g. on Back).
+  Future<void> flushProgress() async {
     final pendingTimer = _saveDebounceTimer;
     _saveDebounceTimer = null;
     if (pendingTimer != null && pendingTimer.isActive) {
       pendingTimer.cancel();
-      if (state is PdfReaderLoaded) {
-        final current = state as PdfReaderLoaded;
+      final current = state;
+      if (current is PdfReaderLoaded) {
         try {
           await progressRepository.saveProgress(
             bookId: current.book.id,
@@ -225,6 +224,12 @@ class PdfReaderCubit extends Cubit<PdfReaderState> {
         } catch (_) {}
       }
     }
+  }
+
+  @override
+  Future<void> close() async {
+    _hideControlsTimer?.cancel();
+    await flushProgress();
     return super.close();
   }
 }

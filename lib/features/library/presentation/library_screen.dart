@@ -276,18 +276,20 @@ class _LibraryViewState extends State<_LibraryView>
           actions: [
             TextButton(
               onPressed: () =>
-                  Navigator.of(dialogContext).pop(_DuplicateImportAction.cancel),
+                  Navigator.of(dialogContext)
+                      .pop(_DuplicateImportAction.cancel),
               child: const Text('Cancel'),
             ),
             TextButton(
               onPressed: () =>
-                  Navigator.of(dialogContext).pop(_DuplicateImportAction.rename),
+                  Navigator.of(dialogContext)
+                      .pop(_DuplicateImportAction.rename),
               child: const Text('Rename'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(
-                dialogContext,
-              ).pop(_DuplicateImportAction.reimport),
+              onPressed: () =>
+                  Navigator.of(dialogContext)
+                      .pop(_DuplicateImportAction.reimport),
               child: const Text('Re-import'),
             ),
           ],

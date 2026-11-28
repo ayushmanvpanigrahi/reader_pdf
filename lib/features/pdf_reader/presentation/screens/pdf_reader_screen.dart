@@ -1,20 +1,23 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../../app/di/injection.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/tap_to_toggle.dart';
-
-import 'package:pdf_reader/features/text_selection/presentation/cubit/text_selection_cubit.dart';
-import 'package:pdf_reader/features/text_selection/presentation/widgets/text_selection_sheet.dart';
-
+import '../../../library/domain/models/book.dart';
+import '../../../text_selection/presentation/cubit/text_selection_cubit.dart';
+import '../../../text_selection/presentation/widgets/text_selection_sheet.dart';
 import '../cubit/pdf_reader_cubit.dart';
 import '../cubit/pdf_reader_state.dart';
 import '../widgets/pdf_controls_overlay.dart';
+import '../widgets/reader_action.dart';
+import '../widgets/reader_menu_drawer.dart';
+import '../widgets/reading_tone_sheet.dart';
 import '../widgets/reading_tone_matrices.dart';
 
 class PdfReaderScreen extends StatefulWidget {
@@ -27,11 +30,21 @@ class PdfReaderScreen extends StatefulWidget {
 }
 
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final PdfReaderCubit _cubit;
   late final TextSelectionCubit _selectionCubit;
   late final PdfViewerController _pdfController;
   bool _isInitialLoad = true;
-  Axis? _lastScrollDirection;
+  bool _isBookmarked = false;
+
+  Widget? _cachedViewer;
+  String? _cachedBookId;
+  Axis? _cachedScrollDirection;
+
+  bool get _isOcrSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
   void initState() {
@@ -48,32 +61,73 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     super.dispose();
   }
 
+  int _currentPageOrDefault() {
+    final current = _cubit.state;
+    return current is PdfReaderLoaded ? current.currentPage : 1;
+  }
+
   Future<void> _handleTextSelection(
     PdfTextSelectionDelegate selection,
-    dynamic book,
-    int currentPage,
+    Book book,
   ) async {
     try {
       final text = await selection.getSelectedText();
       if (!mounted || text.trim().isEmpty) return;
+      final page = _currentPageOrDefault();
       _selectionCubit.processSelection(
         bookId: book.id,
         filePath: book.filePath,
-        pageNumber: currentPage,
+        pageNumber: page,
         rawSelectedText: text,
       );
       if (!mounted) return;
-      await TextSelectionSheet.show(context, cubit: _selectionCubit);
+      await showTextSelectionSheet(
+        context,
+        cubit: _selectionCubit,
+        onRetry: () => _selectionCubit.processSelection(
+          bookId: book.id,
+          filePath: book.filePath,
+          pageNumber: page,
+          rawSelectedText: text,
+        ),
+        onExplainRequested: _showExplainPlaceholder,
+      );
     } catch (_) {}
   }
 
-  Future<void> _handlePageOcr(dynamic book, int currentPage) async {
+  Future<void> _handlePageOcr(Book book) async {
+    final page = _currentPageOrDefault();
     _selectionCubit.runOcr(
       bookId: book.id,
       filePath: book.filePath,
-      pageNumber: currentPage,
+      pageNumber: page,
     );
-    await TextSelectionSheet.show(context, cubit: _selectionCubit);
+    await showTextSelectionSheet(
+      context,
+      cubit: _selectionCubit,
+      onRetry: () => _selectionCubit.runOcr(
+        bookId: book.id,
+        filePath: book.filePath,
+        pageNumber: page,
+      ),
+      onExplainRequested: _showExplainPlaceholder,
+    );
+  }
+
+  void _showExplainPlaceholder() {
+    if (!mounted) return;
+    final snippet = _selectionCubit.currentPassageText.trim().replaceAll(
+      '\n',
+      ' ',
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'AI Explanation ready for "$snippet" (Connecting to AI Provider in Phase 3/4)',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   void _goToPage(int page) {
@@ -111,15 +165,112 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     );
   }
 
+  Widget _viewerFor(PdfReaderLoaded state, bool isDark) {
+    final book = state.book;
+    final needsScrollRebuild =
+        _cachedScrollDirection != null &&
+        _cachedScrollDirection != state.scrollDirection;
+
+    if (_cachedViewer != null &&
+        _cachedBookId == book.id &&
+        _cachedScrollDirection == state.scrollDirection) {
+      return _cachedViewer!;
+    }
+
+    if (needsScrollRebuild) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pdfController.isReady) {
+          _pdfController.invalidate();
+          _pdfController.goToPage(pageNumber: _currentPageOrDefault());
+        }
+      });
+    }
+
+    _cachedBookId = book.id;
+    _cachedScrollDirection = state.scrollDirection;
+
+    final fileExists =
+        book.filePath.isNotEmpty && File(book.filePath).existsSync();
+
+    if (!fileExists) {
+      _cachedViewer = _buildSamplePdfView(isDark, state);
+      return _cachedViewer!;
+    }
+
+    final rawPage = state.currentPage > 0
+        ? state.currentPage
+        : state.progress.lastPage;
+    final initialPage = rawPage < 1 ? 1 : rawPage;
+
+    _cachedViewer = PdfViewer.file(
+      book.filePath,
+      key: ValueKey('${book.id}_${state.scrollDirection.name}'),
+      controller: _pdfController,
+      initialPageNumber: initialPage,
+      params: PdfViewerParams(
+        margin: 8,
+        layoutPages: state.scrollDirection == Axis.horizontal
+            ? _layoutHorizontal
+            : null,
+        scrollPhysics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        textSelectionParams: const PdfTextSelectionParams(
+          enabled: true,
+          showContextMenuAutomatically: true,
+        ),
+        customizeContextMenuItems: (params, items) {
+          items.add(
+            ContextMenuButtonItem(
+              type: ContextMenuButtonType.custom,
+              label: 'Explain with AI',
+              onPressed: () {
+                params.dismissContextMenu();
+                _handleTextSelection(params.textSelectionDelegate, book);
+              },
+            ),
+          );
+          if (_isOcrSupported) {
+            items.add(
+              ContextMenuButtonItem(
+                type: ContextMenuButtonType.custom,
+                label: 'OCR This Page',
+                onPressed: () {
+                  params.dismissContextMenu();
+                  _handlePageOcr(book);
+                },
+              ),
+            );
+          }
+        },
+        onDocumentChanged: (document) {
+          final pages = document?.pages.length ?? 1;
+          _cubit.onDocumentLoaded(pages, initialPage);
+        },
+        onViewerReady: (document, controller) {
+          _isInitialLoad = false;
+        },
+        onPageChanged: (pageNumber) {
+          if (pageNumber != null && !_isInitialLoad) {
+            _cubit.onPageChanged(pageNumber);
+          }
+        },
+        errorBannerBuilder: (context, error, stackTrace, ref) {
+          return _buildSamplePdfView(isDark, state);
+        },
+      ),
+    );
+    return _cachedViewer!;
+  }
+
   Widget _buildSamplePdfView(bool isDark, PdfReaderLoaded state) {
+    final colors = Theme.of(context).colorScheme;
     final initial = (state.currentPage - 1).clamp(0, 14);
     return PageView.builder(
       scrollDirection: state.scrollDirection,
       itemCount: 15,
       controller: PageController(initialPage: initial),
-      onPageChanged: (page) {
-        _cubit.onPageChanged(page + 1);
-      },
+      onPageChanged: (page) => _cubit.onPageChanged(page + 1),
       itemBuilder: (context, index) {
         final pageNum = index + 1;
         return Center(
@@ -127,15 +278,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkPaper : AppColors.paper,
+              color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  offset: const Offset(0, 4),
-                  blurRadius: 12,
-                ),
-              ],
+              boxShadow: AppShadows.lg,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,46 +290,26 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   children: [
                     Text(
                       state.book.title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.darkMuted
-                            : AppColors.lightMuted,
+                      style: AppText.bodySm.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                     Text(
                       'Page $pageNum',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.darkPrimary
-                            : AppColors.lightPrimary,
-                      ),
+                      style: AppText.labelSm.copyWith(color: colors.primary),
                     ),
                   ],
                 ),
                 const Divider(height: 32),
                 Text(
-                  'Chapter ${((pageNum - 1) ~/ 3) + 1}: The Architecture of Form and Reading',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.darkInk : AppColors.lightInk,
-                  ),
+                  'Sample Preview',
+                  style: AppText.titleMd.copyWith(color: colors.onSurface),
                 ),
                 const SizedBox(height: 16),
                 Expanded(
                   child: Text(
-                    'To read deeply is to immerse oneself in the deliberate cadence of the author\'s mind. Every paragraph serves as a sanctuary for thought, structured to elevate intellect above the noise of ephemeral distractions.\n\n'
-                    'In this neomorphic reading environment, light and shadow converge to produce an organic, tactile sensation reminiscent of authentic parchment, eliminating visual fatigue while preserving the timeless reverence of physical books.\n\n'
-                    'Navigate seamlessly across chapters with the tactile scrubber slider below, or switch reading tones to soothe the eyes during prolonged study sessions.',
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.65,
-                      color: isDark ? AppColors.darkInk : AppColors.lightInk,
-                    ),
+                    'The PDF file could not be rendered directly on this target.',
+                    style: AppText.bodyMd.copyWith(color: colors.onSurface),
                   ),
                 ),
               ],
@@ -195,8 +320,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     );
   }
 
+  Future<void> _handleBack() async {
+    await _cubit.flushProgress();
+    if (mounted) {
+      context.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return BlocProvider.value(
@@ -205,27 +338,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         builder: (context, state) {
           if (state is PdfReaderLoading) {
             return Scaffold(
-              backgroundColor: isDark
-                  ? AppColors.darkStage
-                  : AppColors.lightStage,
+              backgroundColor: colors.surface,
               body: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(
-                      color: isDark
-                          ? AppColors.darkPrimary
-                          : AppColors.lightPrimary,
-                    ),
-                    const SizedBox(height: 16),
+                    CircularProgressIndicator(color: colors.primary),
+                    const SizedBox(height: Space.lg),
                     Text(
-                      'Loading document...',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? AppColors.darkMuted
-                            : AppColors.lightMuted,
+                      'Loading document…',
+                      style: AppText.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -236,9 +359,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
           if (state is PdfReaderError) {
             return Scaffold(
-              backgroundColor: isDark
-                  ? AppColors.darkStage
-                  : AppColors.lightStage,
+              backgroundColor: colors.surface,
               appBar: AppBar(
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back),
@@ -248,7 +369,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               ),
               body: Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(Space.xl),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -257,24 +378,27 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                             ? Icons.file_present_outlined
                             : Icons.error_outline,
                         size: 64,
-                        color: Theme.of(context).colorScheme.error,
+                        color: colors.error,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: Space.lg),
                       Text(
                         state.isMissingFile
                             ? 'Missing Document File'
                             : 'Unable to Open Document',
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: AppText.headlineMd.copyWith(
+                          color: colors.onSurface,
+                        ),
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: Space.sm),
                       Text(
                         state.message,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: AppText.bodyMd.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: Space.xl),
                       FilledButton.icon(
                         onPressed: () => context.pop(),
                         icon: const Icon(Icons.arrow_back),
@@ -289,93 +413,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
           if (state is PdfReaderLoaded) {
             final book = state.book;
+            Widget viewerWidget = _viewerFor(state, isDark);
 
-            // Invalidate pdfrx on scroll direction switch
-            if (_lastScrollDirection != null &&
-                _lastScrollDirection != state.scrollDirection) {
-              _lastScrollDirection = state.scrollDirection;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _pdfController.isReady) {
-                  _pdfController.invalidate();
-                  _pdfController.goToPage(pageNumber: state.currentPage);
-                }
-              });
-            } else {
-              _lastScrollDirection = state.scrollDirection;
-            }
-
-            final fileExists =
-                book.filePath.isNotEmpty && File(book.filePath).existsSync();
-
-            Widget viewerWidget;
-
-            if (fileExists) {
-              viewerWidget = PdfViewer.file(
-                book.filePath,
-                controller: _pdfController,
-                initialPageNumber: state.progress.lastPage < 1
-                    ? 1
-                    : state.progress.lastPage,
-                params: PdfViewerParams(
-                  margin: 8,
-                  layoutPages: state.scrollDirection == Axis.horizontal
-                      ? _layoutHorizontal
-                      : null,
-                  scrollPhysics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  textSelectionParams: const PdfTextSelectionParams(
-                    enabled: true,
-                    showContextMenuAutomatically: true,
-                  ),
-                  customizeContextMenuItems: (params, items) {
-                    items.add(
-                      ContextMenuButtonItem(
-                        type: ContextMenuButtonType.custom,
-                        label: 'Explain with AI',
-                        onPressed: () {
-                          params.dismissContextMenu();
-                          _handleTextSelection(
-                            params.textSelectionDelegate,
-                            book,
-                            state.currentPage,
-                          );
-                        },
-                      ),
-                    );
-                    items.add(
-                      ContextMenuButtonItem(
-                        type: ContextMenuButtonType.custom,
-                        label: 'OCR This Page',
-                        onPressed: () {
-                          params.dismissContextMenu();
-                          _handlePageOcr(book, state.currentPage);
-                        },
-                      ),
-                    );
-                  },
-                  onDocumentChanged: (document) {
-                    final pages = document?.pages.length ?? 1;
-                    _cubit.onDocumentLoaded(pages, state.progress.lastPage);
-                  },
-                  onViewerReady: (document, controller) {
-                    _isInitialLoad = false;
-                  },
-                  onPageChanged: (pageNumber) {
-                    if (pageNumber != null && !_isInitialLoad) {
-                      _cubit.onPageChanged(pageNumber);
-                    }
-                  },
-                  errorBannerBuilder: (context, error, stackTrace, ref) {
-                    return _buildSamplePdfView(isDark, state);
-                  },
-                ),
-              );
-            } else {
-              viewerWidget = _buildSamplePdfView(isDark, state);
-            }
-
-            // Apply reading tone color matrix
             final bool isOledCoverBypass =
                 state.readingMode == PdfReadingMode.oledDark &&
                 _isCoverPage(state);
@@ -387,40 +426,61 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               );
             }
 
+            final actions = buildReaderActions(
+              readingMode: state.readingMode,
+              scrollDirection: state.scrollDirection,
+              isBookmarked: _isBookmarked,
+              isOcrSupported: _isOcrSupported,
+              onOpenTone: () => showReadingToneSheet(
+                context,
+                currentMode: state.readingMode,
+                onSelectMode: _cubit.setReadingMode,
+              ),
+              onRunOcr: () => _handlePageOcr(book),
+              onToggleBookmark: () {
+                setState(() => _isBookmarked = !_isBookmarked);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _isBookmarked ? 'Page bookmarked' : 'Bookmark removed',
+                    ),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+              onToggleScrollDirection: _cubit.toggleScrollDirection,
+              onToggleFullScreen: _cubit.toggleFullScreen,
+            );
+
             return Scaffold(
+              key: _scaffoldKey,
               backgroundColor: state.readingMode == PdfReadingMode.oledDark
-                  ? Colors.black
-                  : (isDark ? AppColors.darkStage : AppColors.lightStage),
+                  ? AppColors.toneOledBg
+                  : colors.surface,
+              endDrawer: ReaderMenuDrawer(
+                bookTitle: book.title,
+                totalPages: state.totalPages,
+                actions: actions,
+              ),
               body: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Raw pointer tap detection bypasses pdfrx gesture arena to toggle HUD
                   TapToToggle(
                     onTap: _cubit.toggleControls,
                     child: RepaintBoundary(child: viewerWidget),
                   ),
-
-                  // Floating Top Header & Bottom Footer Overlays
                   PdfControlsOverlay(
                     book: book,
                     state: state,
-                    isBookmarked: false,
-                    onToggleBookmark: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Bookmark toggled'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
+                    actions: actions,
                     onToggleScrollDirection: _cubit.toggleScrollDirection,
-                    onSelectReadingMode: _cubit.setReadingMode,
                     onPageSelected: (page) {
                       _cubit.onPageChanged(page);
                       _goToPage(page);
                     },
-                    onRunOcr: () => _handlePageOcr(book, state.currentPage),
-                    onBack: () => context.pop(),
+                    onBack: _handleBack,
+                    onOpenMenu: () =>
+                        _scaffoldKey.currentState?.openEndDrawer(),
                   ),
                 ],
               ),

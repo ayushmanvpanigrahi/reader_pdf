@@ -1,35 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/theme/neumorphic_decorations.dart';
-import '../../../../core/widgets/neumorphic_button.dart';
+import '../../../../core/design_system/design_system.dart';
 import '../../../library/domain/models/book.dart';
 import '../cubit/pdf_reader_state.dart';
 import 'pdf_page_slider.dart';
+import 'reader_action.dart';
+import 'reader_header.dart';
+import 'reader_top_scrim.dart';
 
 class PdfControlsOverlay extends StatelessWidget {
-  final Book book;
-  final PdfReaderLoaded state;
-  final bool isBookmarked;
-  final VoidCallback onToggleBookmark;
-  final VoidCallback onToggleScrollDirection;
-  final ValueChanged<PdfReadingMode> onSelectReadingMode;
-  final ValueChanged<int> onPageSelected;
-  final VoidCallback onBack;
-  final VoidCallback? onRunOcr;
-
   const PdfControlsOverlay({
     super.key,
     required this.book,
     required this.state,
-    required this.isBookmarked,
-    required this.onToggleBookmark,
+    required this.actions,
     required this.onToggleScrollDirection,
-    required this.onSelectReadingMode,
     required this.onPageSelected,
     required this.onBack,
-    this.onRunOcr,
+    required this.onOpenMenu,
   });
+
+  final Book book;
+  final PdfReaderLoaded state;
+  final List<ReaderAction> actions;
+  final VoidCallback onToggleScrollDirection;
+  final ValueChanged<int> onPageSelected;
+  final VoidCallback onBack;
+  final VoidCallback onOpenMenu;
 
   String _formatFileSize(int bytes) {
     if (bytes <= 0) return 'PDF';
@@ -40,157 +37,104 @@ class PdfControlsOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final subtitle = state.totalPages > 1
         ? '${_formatFileSize(book.fileSize)} · ${state.totalPages} pages'
         : _formatFileSize(book.fileSize);
 
     return AnimatedOpacity(
       opacity: state.showControls ? 1.0 : 0.0,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeInOut,
+      duration: reduceMotion ? Duration.zero : AppMotion.surfaceEnter,
+      curve: AppMotion.surfaceEnterCurve,
       child: IgnorePointer(
         ignoring: !state.showControls,
         child: Stack(
           children: [
-            // Top App Bar HUD
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ReaderTopScrim(),
+            ),
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: SafeArea(
+                bottom: false,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: Space.lg,
+                    vertical: Space.sm,
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: NeumorphicDecorations.boxDecoration(
-                      context: context,
-                      shape: NeumorphicShape.embossed,
-                      borderRadius: 24,
-                      depth: 4.5,
-                      color: isDark ? AppColors.darkCard : AppColors.lightPaper,
-                    ),
-                    child: Row(
-                      children: [
-                        NeumorphicButton.icon(
-                          icon: Icons.arrow_back_rounded,
-                          size: 38,
-                          iconSize: 18,
-                          onPressed: onBack,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                book.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? AppColors.darkInk
-                                      : AppColors.lightInk,
-                                ),
-                              ),
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.darkMuted
-                                      : AppColors.lightMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Reading Tone
-                        NeumorphicButton.icon(
-                          icon: Icons.tune_rounded,
-                          size: 38,
-                          iconSize: 18,
-                          tooltip: 'Reading Tone',
-                          onPressed: () => _showModeSheet(context),
-                        ),
-                        if (onRunOcr != null) ...[
-                          const SizedBox(width: 6),
-                          NeumorphicButton.icon(
-                            icon: Icons.document_scanner_rounded,
-                            size: 38,
-                            iconSize: 18,
-                            tooltip: 'OCR Current Page',
-                            onPressed: onRunOcr,
-                          ),
-                        ],
-                        const SizedBox(width: 6),
-                        // Bookmark Toggle
-                        NeumorphicButton.icon(
-                          icon: isBookmarked
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
-                          size: 38,
-                          iconSize: 18,
-                          iconColor: isBookmarked
-                              ? (isDark
-                                    ? AppColors.darkPrimary
-                                    : AppColors.lightPrimary)
-                              : null,
-                          isSelected: isBookmarked,
-                          tooltip: 'Bookmark Page',
-                          onPressed: onToggleBookmark,
-                        ),
-                      ],
-                    ),
+                  child: ReaderHeader(
+                    title: book.title,
+                    subtitle: subtitle,
+                    actions: actions,
+                    onBack: onBack,
+                    onOpenMenu: onOpenMenu,
                   ),
                 ),
               ),
             ),
-
-            // Bottom Navigation HUD
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
               child: SafeArea(
+                top: false,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    Space.sm,
+                    Space.lg,
+                    Space.md,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Quick Action Bar
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          NeumorphicButton.icon(
-                            icon: state.scrollDirection == Axis.vertical
-                                ? Icons.swap_vert_rounded
-                                : Icons.swap_horiz_rounded,
-                            size: 40,
-                            iconSize: 18,
-                            tooltip: 'Toggle Scroll Direction',
-                            onPressed: onToggleScrollDirection,
+                          Semantics(
+                            button: true,
+                            label: 'Toggle scroll direction',
+                            child: Tooltip(
+                              message: state.scrollDirection == Axis.vertical
+                                  ? 'Switch to horizontal scroll'
+                                  : 'Switch to vertical scroll',
+                              child: Material(
+                                color: colors.surfaceContainerHigh,
+                                shape: CircleBorder(
+                                  side: BorderSide(
+                                    color: colors.outlineVariant.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                  ),
+                                ),
+                                elevation: 4,
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: onToggleScrollDirection,
+                                  child: SizedBox(
+                                    width: ControlSize.minTouchTarget,
+                                    height: ControlSize.minTouchTarget,
+                                    child: Icon(
+                                      state.scrollDirection == Axis.vertical
+                                          ? Icons.swap_vert
+                                          : Icons.swap_horiz,
+                                      size: ControlSize.iconMd,
+                                      color: colors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-
-                      // Page Scrubber Slider
+                      const SizedBox(height: Space.sm),
                       PdfPageSlider(
                         currentPage: state.currentPage,
                         totalPages: state.totalPages,
@@ -202,167 +146,6 @@ class PdfControlsOverlay extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  void _showModeSheet(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: isDark ? AppColors.darkStage : AppColors.lightStage,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Reading Tone',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.darkInk : AppColors.lightInk,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _buildModeOption(
-                  ctx,
-                  label: 'Original',
-                  subtitle: 'Standard daytime white',
-                  mode: PdfReadingMode.standard,
-                  bgColor: Colors.white,
-                  textColor: Colors.black87,
-                ),
-                const SizedBox(width: 12),
-                _buildModeOption(
-                  ctx,
-                  label: 'Warm Sepia',
-                  subtitle: 'Soft amber eye comfort',
-                  mode: PdfReadingMode.sepia,
-                  bgColor: const Color(0xFFF4ECD8),
-                  textColor: const Color(0xFF5B4636),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _buildModeOption(
-                  ctx,
-                  label: 'Night Comfort',
-                  subtitle: 'Illustrated & photo books',
-                  badge: 'Natural Photos',
-                  mode: PdfReadingMode.nightComfort,
-                  bgColor: const Color(0xFF282420),
-                  textColor: const Color(0xFFE2E2E2),
-                ),
-                const SizedBox(width: 12),
-                _buildModeOption(
-                  ctx,
-                  label: 'E-Ink OLED',
-                  subtitle: 'Text-only novels',
-                  badge: 'True Black',
-                  mode: PdfReadingMode.oledDark,
-                  bgColor: const Color(0xFF000000),
-                  textColor: const Color(0xFFFFFFFF),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeOption(
-    BuildContext context, {
-    required String label,
-    required String subtitle,
-    String? badge,
-    required PdfReadingMode mode,
-    required Color bgColor,
-    required Color textColor,
-  }) {
-    final isSelected = state.readingMode == mode;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          onSelectReadingMode(mode);
-          Navigator.pop(context);
-        },
-        child: Container(
-          height: 94,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected
-                  ? (isDark ? AppColors.darkPrimary : AppColors.lightPrimary)
-                  : Colors.transparent,
-              width: 2.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                offset: const Offset(0, 3),
-                blurRadius: 6,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: textColor.withValues(alpha: 0.7),
-                  fontSize: 9.5,
-                  height: 1.15,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (badge != null) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: textColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    badge,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );

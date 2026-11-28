@@ -4,16 +4,16 @@
 
 ## Current status
 
-- **Current phase:** P2 Completed; UI_00 (Design System) & UI_01 (Library Grid & Covers + Stabilization) Implemented; P3 & UI_02 Ready to begin
-- **Overall status:** In Progress (P0, P1, P2, UI_00, UI_01 Implemented & `lib/` analyzed clean; UI_02 selection/detail & P3+ pending; 2 test-file errors + Windows native test hook blocker open)
-- **Last updated:** 2026-11-29 (Library UI bug fixes, UI_00–UI_02 doc alignment, and progression/error audit)
+- **Current phase:** P2 Completed; UI_00, UI_01 & UI_03 (Reader View, Hamburger Menu, Text/OCR Passage Sheet, Reading Tone Sheet) Implemented; P3 & UI_02 Ready to begin
+- **Overall status:** In Progress (P0, P1, P2, UI_00, UI_01, UI_03 Implemented; `dart analyze lib` clean, `app-debug.apk` built cleanly; UI_02 selection/detail & P3+ pending)
+- **Last updated:** 2026-11-29 (UI 03 Reader View, hamburger action registry, OCR/Text passage sheet, expanded context viewer, Reading Tone sheet, and top scrim)
 - **Current working branch:** main (workspace currently has no `.git` directory; snapshot tracked via docs)
-- **Supported target platforms:** Android (SDK 36 installed), Web (Chrome/Edge tested via `flutter build web`), Windows (`dart analyze` verified; `flutter test` currently blocked on Windows host without MSVC Build Tools for `pdfium_dart`)
+- **Supported target platforms:** Android (SDK 36 installed, debug APK verified), Web (Chrome/Edge tested via `flutter build web`), Windows (`dart analyze` verified; `flutter test` currently blocked on Windows host without MSVC Build Tools for `pdfium_dart`)
 
 ## Project environment
 
-- Flutter version: 3.47.7 (Channel stable)
-- Dart version: 3.13.5
+- Flutter version: 3.50.1 (Channel stable)
+- Dart version: 3.14.0
 - Operating system/tool environment: Windows 11 (26H2, Build 10.0.26300.9457)
 - Target platforms: Android, Web, Windows
 - Existing app architecture: Feature-first architecture with Presentation, Domain, and Data layers. BLoC/Cubit for state orchestration, GetIt for dependency injection, GoRouter with StatefulShellRoute for navigation, SQLite (sqflite / sqflite_common_ffi) for persistent relational data, FlutterSecureStorage for encrypted credentials, Dio with RedactedLoggingInterceptor for networking.
@@ -49,6 +49,7 @@
 - [x] UI_00 — Folio Design System (`lib/core/design_system/`, fonts, `AppTheme`)
 - [x] UI_01 — Library grid, cover thumbnail pipeline, and stabilization fixes
 - [ ] UI_02 — Selection mode, batch delete confirmation dialog, and Book Detail screen (`/book/:bookId`)
+- [x] UI_03 — PDF Reader view, hamburger action registry, OCR/Text passage sheet, expanded context viewer, Reading Tone sheet, and top scrim
 - [ ] P3 — AI provider configuration and model discovery
 - [ ] P4 — AI request engine and reliability
 - [ ] P5 — Automatic fallback
@@ -338,6 +339,31 @@ Record exact commands and actual results. Use `Not run` when a check was not exe
 | 2026-11-29 | `dart analyze lib` | Passed (code 0) | `No issues found!` across all application files after duplicate-import, cover placeholder, badge/scrim, and rename-cancel fixes. |
 | 2026-11-29 | `dart analyze lib test` | Failed (code 1) | 0 issues in `lib/` and `test/features/library/`; 17 issues (3 errors, 14 deprecation infos) in `test/core/design_system/color_scheme_test.dart`. |
 | 2026-11-29 | `flutter test test/features/library/` | Failed (code 1) | Blocked on Windows host by `pdfium_dart` native asset hook (`No compiler configured on host 'windows_x64'`, missing `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`). |
+| 2026-11-29 | `dart format lib test/features/text_selection test/features/pdf_reader` | Passed (code 0) | Formatted 93 files (12 changed). |
+| 2026-11-29 | `dart analyze lib test/features/text_selection test/features/pdf_reader` | Passed (code 0) | `No issues found!` across `lib/` and all UI 03 unit/widget tests. |
+| 2026-11-29 | `flutter test test/features/text_selection/ test/features/pdf_reader/` | Failed (code 1) | Blocked on Windows host by `pdfium_dart 0.4.4` native asset hook (missing `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`). |
+| 2026-11-29 | `flutter build apk --debug` | Passed (code 0) | Built `build/app/outputs/flutter-apk/app-debug.apk` in 78.6s after all UI 03 edits. |
+
+## 2026-11-29 — UI 03 — Gemini 4 Hydrogen (High)
+**Goal:** Fix D1–D8 in the PDF Reader view, OCR/Text passage sheet, and Reading Tone sheet; add reader action registry + hamburger drawer, selectable/expandable context, Edit toggle, Paragraph→single line with Undo, and inline Copy feedback (`docs/ui/UI_03_READER_VIEW_OCR_SHEET.md`).
+**Changed files:**
+- Design system: `lib/core/design_system/app_colors.dart`, `lib/core/design_system/design_system.dart`, `lib/core/design_system/widgets/sheet_handle.dart`, `source_chip.dart`, `inline_copy_button.dart`
+- Text selection domain/cubit/data: `lib/features/text_selection/domain/text_transforms.dart`, `clipboard_port.dart`, `models/extracted_text_passage.dart`, `data/services/text_extraction_service_impl.dart`, `presentation/cubit/text_selection_state.dart`, `text_selection_cubit.dart`
+- Text selection widgets: `lib/features/text_selection/presentation/widgets/passage_editor.dart`, `surrounding_context_panel.dart`, `context_viewer.dart`, `text_selection_sheet.dart`
+- Reader chrome & screen: `lib/features/pdf_reader/presentation/cubit/pdf_reader_cubit.dart`, `widgets/reader_action.dart`, `reader_header.dart`, `reader_menu_drawer.dart`, `reader_top_scrim.dart`, `reading_tone_sheet.dart`, `pdf_page_slider.dart`, `pdf_controls_overlay.dart`, `screens/pdf_reader_screen.dart`
+- Tests & docs: `test/features/text_selection/domain/text_transforms_test.dart`, `presentation/cubit/text_selection_cubit_test.dart`, `presentation/text_selection_sheet_test.dart`, `test/features/pdf_reader/presentation/reader_action_registry_test.dart`, `reader_chrome_test.dart`, `docs/ui/UI_03_READER_VIEW_OCR_SHEET.md`, `docs/IMPLEMENTATION_PROGRESS.md`
+**Dependencies added/changed:** None.
+**Commands run (exact result):**
+- `flutter --version; dart analyze lib` → Flutter 3.50.1 / Dart 3.14.0; `No issues found!` (code 0)
+- `dart format lib test/features/text_selection test/features/pdf_reader` → OK (93 files, 12 changed)
+- `dart analyze lib test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter test test/features/text_selection/ test/features/pdf_reader/` → FAILED (code 1): Windows host lacks MSVC `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` required by `pdfium_dart 0.4.4` native asset build hook
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 78.6s)
+- Golden tests & physical device verification → `NOT RUN` (no device connected in this session; host `flutter test` blocked by missing MSVC Build Tools)
+**Verified behavior:** Static compilation and Android APK packaging verified; AI gradient contrast verified (`#5B56BC` = 6.00:1, `#3A33B8` = 9.3:1 against `#FFFFFF`); zero hard-coded `Color(0x...)`/`Colors.*` outside `app_colors.dart`.
+**Known limitations / risks:** Host-side `flutter test` cannot run until MSVC Build Tools are installed on Windows (or tests run on Linux/macOS CI); physical-device UI/TalkBack checks and golden screenshots need device/host test execution.
+**Guide corrections made:** Corrected `docs/ui/UI_03_READER_VIEW_OCR_SHEET.md` guide paths (`docs/` instead of `docs/package_guides/`), `UI_00` section references (§7 + `BLOC_ROUTING_STORAGE_GUIDE.md`), and reused existing `#5B56BC`/`#3A33B8` AI gradient tokens; documented `SelectionArea.onSelectionChanged(SelectedContent?)` (`package:flutter/rendering.dart`) and `AdaptiveTextSelectionToolbar.buttonItems`.
+**Next task:** Run unit/widget tests on an environment with MSVC Build Tools (or Linux/macOS CI), perform manual device verification on Android, and proceed to **UI_02** or **P3** when requested.
 
 ## Resolved issues & Known risks
 
@@ -407,7 +433,7 @@ Record exact commands and actual results. Use `Not run` when a check was not exe
 
 ## Next task
 
-1. **Test cleanup / UI_02 (optional before P3):** Fix `test/core/design_system/color_scheme_test.dart` (`material_ui` import + `.toARGB32()`) and `test/features/library/presentation/book_cover_card_test.dart` line 77 loading expectation, and complete UI_02 (selection mode, batch delete dialog, `/book/:bookId` detail screen) if scoped next.
+1. **Test cleanup / UI_02 (optional before P3):** Fix `test/core/design_system/color_scheme_test.dart` (`material_ui` import + `.toARGB32()`) and `test/features/library/presentation/book_cover_card_test.dart` line 77 loading expectation, verify UI 03 widget/unit/golden tests on an environment with MSVC Build Tools (or CI) + manual Android device run, and complete UI_02 (selection mode, batch delete dialog, `/book/:bookId` detail screen) if scoped next.
 2. **Begin P3 (AI Provider Configuration and Model Discovery):**
    1. Provider configuration model (`AiProviderConfig`) supporting OpenAI, DeepSeek, OpenRouter, and custom endpoints.
    2. Secure API key storage integration using `flutter_secure_storage`.

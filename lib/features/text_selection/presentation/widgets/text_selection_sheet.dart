@@ -112,7 +112,10 @@ class _TextSelectionSheetState extends State<TextSelectionSheet> {
   void _handleConvertToSingleLine() {
     final sel = _textController.selection;
     final hasRange =
-        sel.isValid && !sel.isCollapsed && sel.start >= 0 && sel.end > sel.start;
+        sel.isValid &&
+        !sel.isCollapsed &&
+        sel.start >= 0 &&
+        sel.end > sel.start;
     widget.cubit.convertToSingleLine(
       selectionStart: hasRange ? sel.start : null,
       selectionEnd: hasRange ? sel.end : null,
@@ -177,7 +180,8 @@ class _TextSelectionSheetState extends State<TextSelectionSheet> {
                     onCopyError: (_) {
                       if (mounted) {
                         setState(
-                          () => _clipboardError = 'Could not copy to clipboard.',
+                          () =>
+                              _clipboardError = 'Could not copy to clipboard.',
                         );
                       }
                     },
@@ -383,11 +387,18 @@ class _SheetHeader extends StatelessWidget {
     final title = isOcr ? 'Scanned Page OCR' : 'Selected Text';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.xs, Space.xs),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.xs,
+        Space.xs,
+        Space.xs,
+      ),
       child: Row(
         children: [
           Icon(
-            isOcr ? Icons.document_scanner_outlined : Icons.format_quote_rounded,
+            isOcr
+                ? Icons.document_scanner_outlined
+                : Icons.format_quote_rounded,
             size: ControlSize.iconLg,
             color: colors.primary,
           ),
@@ -400,7 +411,8 @@ class _SheetHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (state is TextSelectionSuccess || state is TextSelectionLoading) ...[
+          if (state is TextSelectionSuccess ||
+              state is TextSelectionLoading) ...[
             const SizedBox(width: Space.sm),
             SourceChip(isOcr: isOcr),
           ],
@@ -467,7 +479,11 @@ class _SheetActionBar extends StatelessWidget {
             ],
             Row(
               children: [
-                InlineCopyButton(enabled: hasText, onCopy: onCopy, onError: onCopyError),
+                InlineCopyButton(
+                  enabled: hasText,
+                  onCopy: onCopy,
+                  onError: onCopyError,
+                ),
                 const SizedBox(width: Space.md),
                 Expanded(
                   child: _AiExplainButton(
@@ -515,16 +531,12 @@ class _AiExplainButton extends StatelessWidget {
                     ],
                   )
                 : null,
-            color: enabled
-                ? null
-                : colors.onSurface.withValues(alpha: 0.12),
+            color: enabled ? null : colors.onSurface.withValues(alpha: 0.12),
           ),
           child: InkWell(
             onTap: enabled ? onPressed : null,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: 56,
-              ),
+              constraints: const BoxConstraints(minHeight: 56),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: Space.lg,

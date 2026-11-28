@@ -275,7 +275,10 @@ class TextSelectionCubit extends Cubit<TextSelectionState> {
         selectionEnd > selectionStart &&
         selectionEnd <= original.length) {
       final slice = original.substring(selectionStart, selectionEnd);
-      final convertedSlice = toSingleLine(slice, joinHyphenated: joinHyphenated);
+      final convertedSlice = toSingleLine(
+        slice,
+        joinHyphenated: joinHyphenated,
+      );
       nextText = original.replaceRange(
         selectionStart,
         selectionEnd,
