@@ -22,7 +22,7 @@ This is a **snapshot, not a guarantee.** Package versions below were carried ove
 | `bloc` | `^9.2.1` | Core library (transitive via flutter_bloc) | Direct only if imported | ⚠️ not re-checked |
 | `go_router` | `^18.1.0` | Navigation/deep links | Required | ⚠️ not re-checked |
 | `dio` | `^5.11.1` | HTTP, streaming, cancellation | Required | ⚠️ not re-checked |
-| `google_mlkit_text_recognition` | `^0.17.1` | OCR (Android/iOS only) | Required for OCR | ⚠️ not re-checked |
+| `google_mlkit_text_recognition` | `^1.0.3` | OCR (Android all scripts; iOS Latin only) | Required for OCR | ✅ 1.0.3 confirmed (was `^0.17.1`) |
 | `file_picker` | `^13.1.0` | Pick PDFs | Required | ✅ 13.x API docs exist (v12 moved to a federated plugin; re-read the API docs, older tutorials are outdated) |
 | `path_provider` | `^2.1.6` | App directories | Required | ⚠️ not re-checked |
 | `path` | `^1.9.1` | Path operations | Required | ⚠️ not re-checked |
@@ -63,7 +63,7 @@ This is a **snapshot, not a guarantee.** Package versions below were carried ove
 | Package | Check |
 |---|---|
 | `flutter_secure_storage` ≥ 10 | Android minSdk 23; Web works only on HTTPS/localhost; **v11 removed the old-data migration tool**, so a project coming from < 10 must go through v10 first. Review Android Auto Backup behavior so restored backups don't contain undecryptable data. iOS Keychain entries can survive an uninstall; decide whether to clear on first launch. |
-| `google_mlkit_text_recognition` | Android/iOS only. Read the plugin README for minimum iOS/Android versions, architecture exclusions, and extra setup for non-Latin scripts. |
+| `google_mlkit_text_recognition` | Android/iOS only. **Android:** minSdk 21, compile/target 36; add `text-recognition-devanagari:16.0.1` (etc.) in Gradle for non-Latin scripts. **iOS:** 15.0+, Xcode 15.3+, Swift Package Manager + linker flags + `LatinOCRResources.bundle`; **Latin only** (other scripts fall back to Latin). See `OCR_DEVANAGARI_MULTISCRIPT_GUIDE.md`. |
 | `pdfrx` | Windows build needs Developer Mode; macOS needs App Sandbox entitlements for file/network access. |
 | `file_picker` ≥ 12 | Federated plugin; per-platform setup in README. On Web there is no file path, only bytes. |
 | `dio` | Android cleartext HTTP (for local endpoints like Ollama) needs explicit manifest/network-security config; iOS needs ATS exceptions. Only for debug/dev. |
@@ -80,7 +80,7 @@ dependencies:
   flutter_bloc: ^9.1.1
   go_router: ^18.1.0
   dio: ^5.11.1
-  google_mlkit_text_recognition: ^0.17.1
+  google_mlkit_text_recognition: ^1.0.3
   file_picker: ^13.1.0
   path_provider: ^2.1.6
   path: ^1.9.1

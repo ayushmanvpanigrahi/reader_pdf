@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/theme/app_theme_cubit.dart';
+import '../../ai/presentation/widgets/vision_provider_settings_card.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -67,15 +68,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.hub_outlined),
-              title: Text('Configured Providers'),
-              subtitle: Text(
-                'OpenAI-compatible AI endpoints will be configured in P3.',
-              ),
-            ),
-          ),
+          const VisionProviderSettingsCard(),
           const SizedBox(height: 8),
           const Card(
             child: ListTile(

@@ -1,4 +1,6 @@
 import 'package:equatable/equatable.dart';
+import 'package:pdf_reader/features/ocr/domain/models/ocr_capabilities.dart';
+import 'package:pdf_reader/features/ocr/domain/models/ocr_region.dart';
 
 class ExtractedTextPassage extends Equatable {
   final String selectedText;
@@ -9,6 +11,16 @@ class ExtractedTextPassage extends Equatable {
   final bool isUncertain;
   final String? failureMessage;
   final bool isUnsupported;
+  final OcrScriptMode ocrMode;
+  final Set<String> detectedLanguages;
+  final List<String> notes;
+
+  /// Set when the passage came from a cropped OCR run (OCR-5).
+  final OcrRegion? region;
+
+  /// Cloud OCR only: provider/model that actually answered (OCR-6).
+  final String? providerId;
+  final String? modelId;
 
   const ExtractedTextPassage({
     required this.selectedText,
@@ -19,6 +31,12 @@ class ExtractedTextPassage extends Equatable {
     this.isUncertain = false,
     this.failureMessage,
     this.isUnsupported = false,
+    this.ocrMode = OcrScriptMode.latin,
+    this.detectedLanguages = const <String>{},
+    this.notes = const <String>[],
+    this.region,
+    this.providerId,
+    this.modelId,
   });
 
   ExtractedTextPassage copyWith({
@@ -30,6 +48,12 @@ class ExtractedTextPassage extends Equatable {
     bool? isUncertain,
     String? failureMessage,
     bool? isUnsupported,
+    OcrScriptMode? ocrMode,
+    Set<String>? detectedLanguages,
+    List<String>? notes,
+    OcrRegion? region,
+    String? providerId,
+    String? modelId,
   }) {
     return ExtractedTextPassage(
       selectedText: selectedText ?? this.selectedText,
@@ -40,6 +64,12 @@ class ExtractedTextPassage extends Equatable {
       isUncertain: isUncertain ?? this.isUncertain,
       failureMessage: failureMessage ?? this.failureMessage,
       isUnsupported: isUnsupported ?? this.isUnsupported,
+      ocrMode: ocrMode ?? this.ocrMode,
+      detectedLanguages: detectedLanguages ?? this.detectedLanguages,
+      notes: notes ?? this.notes,
+      region: region ?? this.region,
+      providerId: providerId ?? this.providerId,
+      modelId: modelId ?? this.modelId,
     );
   }
 
@@ -53,5 +83,11 @@ class ExtractedTextPassage extends Equatable {
     isUncertain,
     failureMessage,
     isUnsupported,
+    ocrMode,
+    detectedLanguages,
+    notes,
+    region?.cacheKey,
+    providerId,
+    modelId,
   ];
 }

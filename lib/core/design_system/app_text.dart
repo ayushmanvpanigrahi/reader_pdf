@@ -10,8 +10,14 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppText {
   static const String mulishFamily = 'Mulish';
   static const String bodyFamily = 'InstrumentSans';
+  static const String devanagariFamily = 'NotoSansDevanagari';
 
-  static const List<String> fallbackFamilies = <String>['sans-serif'];
+  /// Bundled Devanagari face comes before the platform generic fallback so
+  /// Sanskrit/Devanagari passages shape correctly on every device.
+  static const List<String> fallbackFamilies = <String>[
+    devanagariFamily,
+    'sans-serif',
+  ];
 
   static const List<ui.FontVariation> _mulish600 = <ui.FontVariation>[
     ui.FontVariation('wght', 600),

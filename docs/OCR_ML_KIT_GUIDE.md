@@ -1,17 +1,18 @@
 # Google ML Kit Text Recognition — OCR Implementation Guide
 
 **Reviewed:** 2026-10-17
-**Package:** `google_mlkit_text_recognition` (snapshot `^0.17.1`; see `PACKAGE_VERSIONS.md`)
+**Package:** `google_mlkit_text_recognition` (**verified latest 1.0.3** on 2026-11-29; earlier snapshots said `^0.17.1`; see `PACKAGE_VERSIONS.md`)
 **Docs:** https://pub.dev/packages/google_mlkit_text_recognition · https://pub.dev/documentation/google_mlkit_text_recognition/latest/
 Code below is illustrative. Verify every symbol against the installed version.
+**For Hindi / Marathi / Sanskrit (Devanagari) and mixed-script pages, read `OCR_DEVANAGARI_MULTISCRIPT_GUIDE.md`** (Latin-only OCR cannot read Devanagari).
 
 ## 1. Purpose and platform boundary
 
 ML Kit OCR is a **fallback or user-invoked recovery path** when a PDF page has no usable native text layer. `pdfrx` stays the primary source for native text and selection (`PdfPage.loadText()`, `loadStructuredText()`, `PdfPageText.fullText`, and the viewer's text selection).
 
 - ML Kit recognizes text in an **image**. It does **not** read PDFs. Render the page/region to an image first, using a **verified** pdfrx API (inspect the installed pdfrx source for the render method and its image type; do not guess).
-- The Flutter plugin supports **Android and iOS**. Do not assume Web, Windows, Linux, or macOS. On unsupported targets use native extraction only (or a separate OCR adapter) and show a clear limitation message.
-- Read the plugin README for platform setup before coding: minimum iOS/Android versions, unsupported architectures, and **extra setup for non-Latin scripts** (Chinese, Japanese, Korean, Devanagari). Missing setup can crash at runtime rather than fail gracefully.
+- The Flutter plugin supports **Android and iOS**, but **script support differs by platform (plugin 1.0.3):** on **Android** all five scripts are available (Latin bundled; Chinese/Devanagari/Japanese/Korean need an extra Gradle dependency); on **iOS only Latin is supported**: requesting another script silently falls back to the Latin recognizer (no crash, no non-Latin text). Do not assume Web, Windows, Linux, or macOS. On unsupported targets use native extraction only (or a separate OCR adapter) and show a clear limitation message.
+- Read the plugin README for platform setup before coding: Android `minSdk 21` / `compile+targetSdk 36`; iOS 15.0+, Xcode 15.3+, Swift Package Manager setup with linker flags and `LatinOCRResources.bundle` in Copy Bundle Resources; no 32-bit architectures. **Non-Latin scripts on Android require adding the matching `com.google.mlkit:text-recognition-<script>:16.0.1` dependency to `android/app/build.gradle`.** Enum values are `latin, chinese, devanagiri, japanese, korean` (sic). `line.confidence` and `line.angle` are Android-only (null on iOS).
 
 ## 2. Pipeline
 

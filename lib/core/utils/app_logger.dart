@@ -7,6 +7,12 @@ class AppLogger {
     caseSensitive: false,
   );
 
+  /// Image payloads must never reach logs, even in provider error messages.
+  static final RegExp _imageDataPattern = RegExp(
+    r'data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+',
+    caseSensitive: false,
+  );
+
   static void info(String message, {String tag = 'App'}) {
     developer.log(sanitize(message), name: tag, level: 800);
   }
@@ -25,8 +31,10 @@ class AppLogger {
       sanitize(message),
       name: tag,
       level: 900,
-      error: error,
-      stackTrace: stackTrace,
+      error: error == null ? null : sanitize(error.toString()),
+      stackTrace: stackTrace == null
+          ? null
+          : StackTrace.fromString(sanitize(stackTrace.toString())),
     );
   }
 
@@ -40,30 +48,34 @@ class AppLogger {
       sanitize(message),
       name: tag,
       level: 1000,
-      error: error,
-      stackTrace: stackTrace,
+      error: error == null ? null : sanitize(error.toString()),
+      stackTrace: stackTrace == null
+          ? null
+          : StackTrace.fromString(sanitize(stackTrace.toString())),
     );
   }
 
   /// Sanitizes messages by masking potential sensitive tokens or keys.
   static String sanitize(String input) {
-    return input.replaceAllMapped(_sensitivePattern, (match) {
-      final text = match.group(0)!;
-      final lower = text.toLowerCase();
-      if (lower.startsWith('authorization')) {
-        return 'authorization: [REDACTED]';
-      }
-      if (lower.startsWith('api-key') ||
-          lower.startsWith('api_key') ||
-          lower.startsWith('apikey')) {
-        final separator = text.contains('=') ? '=' : ': ';
-        final keyPart = text.split(RegExp(r'[:=]')).first.trim();
-        return '$keyPart$separator[REDACTED]';
-      }
-      if (lower.startsWith('bearer ')) {
-        return 'Bearer [REDACTED]';
-      }
-      return '[REDACTED]';
-    });
+    return input
+        .replaceAll(_imageDataPattern, '[IMAGE DATA REDACTED]')
+        .replaceAllMapped(_sensitivePattern, (match) {
+          final text = match.group(0)!;
+          final lower = text.toLowerCase();
+          if (lower.startsWith('authorization')) {
+            return 'authorization: [REDACTED]';
+          }
+          if (lower.startsWith('api-key') ||
+              lower.startsWith('api_key') ||
+              lower.startsWith('apikey')) {
+            final separator = text.contains('=') ? '=' : ': ';
+            final keyPart = text.split(RegExp(r'[:=]')).first.trim();
+            return '$keyPart$separator[REDACTED]';
+          }
+          if (lower.startsWith('bearer ')) {
+            return 'Bearer [REDACTED]';
+          }
+          return '[REDACTED]';
+        });
   }
 }

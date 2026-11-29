@@ -44,4 +44,34 @@ void main() {
       expect(toSingleLine(once), once);
     });
   });
+
+  group('cleanDevanagariPunctuation', () {
+    test('converts line-end danda confusions after Devanagari only', () {
+      expect(
+        cleanDevanagariPunctuation('भूमिरापोऽनलो वायुः खं मनो बुद्धिरेव च |'),
+        'भूमिरापोऽनलो वायुः खं मनो बुद्धिरेव च ।',
+      );
+      expect(cleanDevanagariPunctuation('प्रकृतिरष्टधा II'), 'प्रकृतिरष्टधा ॥');
+      expect(cleanDevanagariPunctuation('अहङ्कार |I'), 'अहङ्कार ॥');
+      expect(cleanDevanagariPunctuation('अहङ्कार I|'), 'अहङ्कार ॥');
+    });
+
+    test('leaves Latin endings, mid-line pipes and correct danda intact', () {
+      expect(cleanDevanagariPunctuation('English line |'), 'English line |');
+      expect(cleanDevanagariPunctuation('अहङ्कार | इतीयं'), 'अहङ्कार | इतीयं');
+      const correct = 'भूमिरापोऽनलो वायुः च ।\nप्रकृतिरष्टधा ॥ ४ ॥';
+      expect(cleanDevanagariPunctuation(correct), correct);
+    });
+
+    test('is idempotent', () {
+      const input = 'धर्मः |\nकर्म II';
+      final once = cleanDevanagariPunctuation(input);
+      expect(cleanDevanagariPunctuation(once), once);
+    });
+
+    test('toSingleLine preserves Devanagari danda and vowel signs', () {
+      const input = 'भूमिरापोऽनलो वायुः च |\nअहङ्कार इतीयं मे II';
+      expect(toSingleLine(input), 'भूमिरापोऽनलो वायुः च | अहङ्कार इतीयं मे II');
+    });
+  });
 }

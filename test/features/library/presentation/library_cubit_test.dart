@@ -220,9 +220,7 @@ void main() {
   test(
     'pickPdfForImport detects duplicate title and supports rename or re-import',
     () async {
-      final books = FakeBookRepository(
-        books: [_book('existing-1', 'My Book')],
-      );
+      final books = FakeBookRepository(books: [_book('existing-1', 'My Book')]);
       final covers = FakeCoverService();
       final cubit = _cubit(
         books: books,

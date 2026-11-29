@@ -15,3 +15,19 @@ String toSingleLine(String input, {bool joinHyphenated = false}) {
   s = s.replaceAll(RegExp(r'[ \t\u00A0]{2,}'), ' ');
   return s.trim();
 }
+
+/// Replaces common OCR confusions at the end of Devanagari lines only.
+///
+/// Explicit action with Undo: never applied to OCR output automatically.
+String cleanDevanagariPunctuation(String input) {
+  var text = input;
+  text = text.replaceAllMapped(
+    RegExp(r'([\u0900-\u097F])\s*(\|\||II|\|I|I\|)\s*$', multiLine: true),
+    (match) => '${match[1]} ॥',
+  );
+  text = text.replaceAllMapped(
+    RegExp(r'([\u0900-\u097F])\s*(\||I)\s*$', multiLine: true),
+    (match) => '${match[1]} ।',
+  );
+  return text;
+}

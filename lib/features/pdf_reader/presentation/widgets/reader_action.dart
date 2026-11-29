@@ -89,8 +89,10 @@ List<ReaderAction> buildReaderActions({
   required Axis scrollDirection,
   required bool isBookmarked,
   required bool isOcrSupported,
+  required bool isOcrAreaSelection,
   required VoidCallback onOpenTone,
   required VoidCallback onRunOcr,
+  required VoidCallback onSelectOcrArea,
   required VoidCallback onToggleBookmark,
   required VoidCallback onToggleScrollDirection,
   required VoidCallback onToggleFullScreen,
@@ -115,6 +117,18 @@ List<ReaderAction> buildReaderActions({
       group: ReaderMenuGroup.text,
       isEnabled: isOcrSupported,
       onSelected: onRunOcr,
+    ),
+    ReaderAction(
+      id: 'ocr_area',
+      icon: isOcrAreaSelection ? Icons.close : Icons.crop_free,
+      label: isOcrAreaSelection
+          ? 'Cancel area selection'
+          : 'Select area for OCR',
+      priority: 19,
+      group: ReaderMenuGroup.text,
+      isEnabled: isOcrSupported,
+      isActive: isOcrAreaSelection,
+      onSelected: onSelectOcrArea,
     ),
     ReaderAction(
       id: 'bookmark',

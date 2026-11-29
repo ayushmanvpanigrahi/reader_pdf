@@ -4,9 +4,9 @@
 
 ## Current status
 
-- **Current phase:** P2 Completed; UI_00, UI_01 & UI_03 (Reader View, Hamburger Menu, Text/OCR Passage Sheet, Reading Tone Sheet) Implemented; P3 & UI_02 Ready to begin
-- **Overall status:** In Progress (P0, P1, P2, UI_00, UI_01, UI_03 Implemented; `dart analyze lib` clean, `app-debug.apk` built cleanly; UI_02 selection/detail & P3+ pending)
-- **Last updated:** 2026-11-29 (UI 03 Reader View, hamburger action registry, OCR/Text passage sheet, expanded context viewer, Reading Tone sheet, and top scrim)
+- **Current phase:** P2, UI_00, UI_01, UI_03 Completed; OCR-0..6 implemented (Devanagari setup, multi-script pipeline, rendering + cache, sheet UI + font + cleanup, native-text quality gate, region OCR, opt-in Enhanced cloud/vision OCR foundation); OCR-5 corpus/device gate and OCR-6 live provider/device smoke pending
+- **Overall status:** In Progress (`dart format` clean; `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader test/features/ai` clean; Android debug APK and web release build pass; host `flutter test` still blocked by Windows MSVC `pdfium_dart` hook; UI_02, P3+ pending)
+- **Last updated:** 2026-11-29 (OCR-6 opt-in Enhanced OCR: shared AI/vision foundation, exact PNG consent flow, Settings provider/revoke UI, source/AI labels, cancellation, redaction hardening)
 - **Current working branch:** main (workspace currently has no `.git` directory; snapshot tracked via docs)
 - **Supported target platforms:** Android (SDK 36 installed, debug APK verified), Web (Chrome/Edge tested via `flutter build web`), Windows (`dart analyze` verified; `flutter test` currently blocked on Windows host without MSVC Build Tools for `pdfium_dart`)
 
@@ -22,8 +22,8 @@
   - `material_ui`: ^1.11.1
   - `pdfrx`: ^2.6.5 (resolved 2.13.1 / `pdfrx_engine` 0.9.6)
   - `file_picker`: ^13.1.0
-  - `google_mlkit_text_recognition`: ^0.17.1
-  - `google_mlkit_commons`: 0.13.0
+  - `google_mlkit_text_recognition`: ^1.0.3 (resolved 1.0.3)
+  - `google_mlkit_commons`: 1.0.3 (transitive)
   - `flutter_bloc`: ^9.1.1 (`bloc`: 9.2.1)
   - `go_router`: ^18.1.0
   - `dio`: ^5.11.1
@@ -39,7 +39,7 @@
   - `cross_file`: ^0.3.5+5 (dev)
   - `bloc_test`: ^10.0.0 (dev)
   - `mocktail`: ^1.0.5 (dev)
-- Workspace & analyzer status: `dart analyze lib` passes with **0 issues** (`No issues found!`). `dart analyze lib test` reports **17 issues** (3 errors + 14 deprecation infos) exclusively in `test/core/design_system/color_scheme_test.dart`. Host `flutter test` is blocked on Windows by `pdfium_dart` requiring Visual Studio C++ Build Tools (`VC.Tools.x86.x64`).
+- Workspace & analyzer status: `dart analyze lib` passes with **0 issues** (`No issues found!`). `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader test/features/ai` passes with **0 issues** after OCR-6. `dart analyze lib test` still reports **17 issues** (3 errors + 14 deprecation infos) exclusively in `test/core/design_system/color_scheme_test.dart`. Host `flutter test` is blocked on Windows by `pdfium_dart` requiring Visual Studio C++ Build Tools (`VC.Tools.x86.x64`).
 
 ## Phase checklist
 
@@ -50,6 +50,13 @@
 - [x] UI_01 — Library grid, cover thumbnail pipeline, and stabilization fixes
 - [ ] UI_02 — Selection mode, batch delete confirmation dialog, and Book Detail screen (`/book/:bookId`)
 - [x] UI_03 — PDF Reader view, hamburger action registry, OCR/Text passage sheet, expanded context viewer, Reading Tone sheet, and top scrim
+- [x] OCR-0 — Plugin 1.0.3 upgrade, guide verification, and real-device Devanagari recognition smoke check
+- [x] OCR-1 — `OcrCapabilities`, `OcrLine`/`OcrPageResult`/`OcrScriptUnavailable`, `MlKitScriptRecognizer`, Gradle `text-recognition-devanagari:16.0.1`, and mode plumbing
+- [x] OCR-2 — 2400 px proportional rendering, `mergeScripts` + `orderForReading`, Auto multi-script mode, caching
+- [x] OCR-3 — Sheet language menu with remembered preference, Re-scan with Undo, source/detected-language chips, honest states, Noto Sans Devanagari fallback font, explicit danda cleanup
+- [x] OCR-4 — `assessNativeText` quality gate (empty / PUA / replacement / matra-first / image-dominated), page assessment API, broken selection routes to OCR with a reason, notes banner in sheet
+- [x] OCR-5 — region OCR: select-area overlay, cropped render + OCR, region cache identity, area-aware Re-scan/Undo and source chip (corpus comparison gate NOT RUN on this host)
+- [x] OCR-6 — opt-in Enhanced cloud OCR foundation (user approved; live provider smoke and device consent-flow smoke NOT RUN)
 - [ ] P3 — AI provider configuration and model discovery
 - [ ] P4 — AI request engine and reliability
 - [ ] P5 — Automatic fallback
@@ -343,6 +350,63 @@ Record exact commands and actual results. Use `Not run` when a check was not exe
 | 2026-11-29 | `dart analyze lib test/features/text_selection test/features/pdf_reader` | Passed (code 0) | `No issues found!` across `lib/` and all UI 03 unit/widget tests. |
 | 2026-11-29 | `flutter test test/features/text_selection/ test/features/pdf_reader/` | Failed (code 1) | Blocked on Windows host by `pdfium_dart 0.4.4` native asset hook (missing `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`). |
 | 2026-11-29 | `flutter build apk --debug` | Passed (code 0) | Built `build/app/outputs/flutter-apk/app-debug.apk` in 78.6s after all UI 03 edits. |
+| 2026-11-29 | `flutter pub get` (after `^1.0.3`) | Passed (code 0) | Upgraded `google_mlkit_text_recognition` to `1.0.3` and `google_mlkit_commons` to `1.0.3`. |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` | Passed (code 0) | `No issues found!` across `lib/` and OCR/UI_03 tests. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-1) | Passed (code 0) | Built `app-debug.apk` in 147.0s (`270,811,690` B vs baseline `231,805,725` B = `+39,005,965` B / `+37.20 MB` universal debug delta). |
+| 2026-11-29 | Android device smoke check (`2312FRAFDI`) | Passed | `MlKitScriptRecognizer(OcrEngineScript.devanagari)` recognized Bhagavad-gita 7.4 verse on Android 15 (2 lines; `recognizedLanguages` returned empty/`und`). |
+| 2026-11-29 | `dart format lib test/features/ocr` | Passed (code 0) | Formatted 12 files (1 changed) after OCR-2 edits. |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` | Passed (code 0) | `No issues found!` after OCR-2. |
+| 2026-11-29 | `flutter test test/features/ocr` | Failed (code 1, environment) | Same Windows host `pdfium_dart 0.4.4` native asset blocker: missing MSVC `VC.Tools.x86.x64`. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-2) | Passed (code 0) | Built `app-debug.apk` in 63.6s. |
+| 2026-11-29 | `flutter build web --release` (OCR-2) | Passed (code 0) | Built `build/web` in 95.5s. |
+| 2026-11-29 | `dart format lib test/features/text_selection` (OCR-3) | Passed (code 0) | Formatted 96 files (3 changed). |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` (OCR-3) | Passed (code 0) | `No issues found!` after OCR-3. |
+| 2026-11-29 | `flutter test test/features/text_selection/...` (OCR-3) | Failed (code 1, environment) | Same Windows host `pdfium_dart 0.4.4` native asset blocker. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-3) | Passed (code 0) | Built `app-debug.apk` in 106.8s; rebuilt after final semantics fix in 43.7s. |
+| 2026-11-29 | `flutter build web --release` (OCR-3) | Passed (code 0) | Built `build/web` in 105.1s. |
+| 2026-11-29 | `dart format lib test/features/text_selection` (OCR-4) | Passed (code 0) | Formatted 100 files (5 changed, then 0). |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` (OCR-4) | Passed (code 0) | `No issues found!` after OCR-4. |
+| 2026-11-29 | `flutter test test/features/text_selection/domain/native_text_quality_test.dart` (OCR-4) | Failed (code 1, environment) | Same Windows host `pdfium_dart 0.4.4` native asset blocker. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-4) | Passed (code 0) | Built `app-debug.apk` in 38.6s. |
+| 2026-11-29 | `flutter build web --release` (OCR-4) | Passed (code 0) | Built `build/web` in 71.5s. |
+| 2026-11-29 | `dart format lib test` (OCR-5) | Passed (code 0) | Formatted 116 files (9 changed). |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` (OCR-5) | Passed (code 0) | `No issues found!` after all OCR-5 edits. |
+| 2026-11-29 | `flutter test test/features/ocr/ocr_region_test.dart test/features/ocr/ocr_capabilities_and_service_test.dart test/features/text_selection/data/text_extraction_quality_test.dart test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart` (OCR-5) | Failed (code 1, environment) | Same Windows host `pdfium_dart 0.4.4` native hook blocker: no `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`; no compiler configured on `windows_x64`. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-5) | Passed (code 0) | Built `app-debug.apk` in 40.6s. |
+| 2026-11-29 | `flutter build web --release` (OCR-5) | Passed (code 0) | Built `build/web` in 80.5s. |
+| 2026-11-29 | OCR-5 corpus comparison: cropped verse OCR vs whole-page OCR | NOT RUN | Cannot execute on this Windows host; needs device/CI corpus run before accepting the guide §12 gate. |
+| 2026-11-29 | OCR-5 Android device smoke check | NOT RUN | Not exercised on `2312FRAFDI`; debug APK built successfully. |
+| 2026-11-29 | `dart format lib test` (OCR-6) | Passed (code 0) | Formatted 128 files (15 changed) after OCR-6 implementation. |
+| 2026-11-29 | `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader test/features/ai` (OCR-6) | Passed (code 0) | `No issues found!` after OCR-6 implementation and new tests. |
+| 2026-11-29 | `flutter test test/features/ai/vision_ocr_service_test.dart test/features/ocr/enhanced_ocr_settings_test.dart test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart test/features/text_selection/presentation/text_selection_sheet_test.dart test/features/text_selection/data/text_extraction_quality_test.dart` (OCR-6) | Failed (code 1, environment) | Same Windows host `pdfium_dart 0.4.4` native-asset hook blocker: missing MSVC `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`; no compiler configured on `windows_x64`. |
+| 2026-11-29 | `flutter build apk --debug` (OCR-6) | Passed (code 0) | Built `app-debug.apk` in 44.4s; final rebuild after settings “Forget approval” action in 29.5s. |
+| 2026-11-29 | `flutter build web --release` (OCR-6) | Passed (code 0) | Built `build/web` in 72.7s. |
+| 2026-11-29 | OCR-6 live provider smoke (vision-capable provider/key) | NOT RUN | Requires configured provider, valid API key, explicit consent, and real/networked provider response. No live key available in this session. |
+| 2026-11-29 | OCR-6 Android device consent/revoke/cancel smoke (`2312FRAFDI`) | NOT RUN | No Android device connected in this session (`flutter devices` showed Windows/Chrome/Edge only). |
+
+## 2026-11-29 — OCR-0 & OCR-1 — Gemini 4 Hydrogen (High)
+**Goal:** Diagnose missing Devanagari OCR output, upgrade ML Kit to `^1.0.3`, verify real-device Devanagari recognition (OCR-0), and build OCR-1 capabilities, data types, `MlKitScriptRecognizer`, `OcrScriptUnavailable`, Gradle Devanagari dependency, and cubit/service mode plumbing.
+**Changed files:**
+- `pubspec.yaml`, `pubspec.lock`, `android/app/build.gradle.kts`
+- `lib/features/ocr/domain/models/ocr_capabilities.dart`, `ocr_page_result.dart`, `domain/services/pdf_ocr_service.dart`
+- `lib/features/ocr/data/services/ml_kit_script_recognizer.dart`, `ml_kit_ocr_service.dart`
+- `lib/features/text_selection/domain/models/extracted_text_passage.dart`, `domain/services/text_extraction_service.dart`, `data/services/text_extraction_service_impl.dart`, `presentation/cubit/text_selection_state.dart`, `text_selection_cubit.dart`
+- `test/features/ocr/ocr_capabilities_and_service_test.dart`, `test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart`, `test/features/text_selection/presentation/text_selection_sheet_test.dart`
+- `docs/OCR_DEVANAGARI_MULTISCRIPT_GUIDE.md`, `docs/IMPLEMENTATION_PROGRESS.md`
+**Dependencies added/changed:**
+- Upgraded `google_mlkit_text_recognition` `^0.17.1` → `^1.0.3` (transitive `google_mlkit_commons` `0.13.0` → `1.0.3`).
+- Added Android Gradle dependency `com.google.mlkit:text-recognition-devanagari:16.0.1` only (not Chinese/Japanese/Korean).
+**Commands run (exact result):**
+- `flutter pub outdated` → `google_mlkit_text_recognition` 1.0.3 resolvable
+- `flutter pub get` → OK (resolved `1.0.3`)
+- `dart format` & `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter build apk --debug` → OK (147.0s); universal debug APK size increased from `231,805,725` B to `270,811,690` B (`+39,005,965` B / `+37.20 MB`)
+- Device smoke run on `2312FRAFDI` (`l7wwpfpfcutwcya6`) → OK: `TextRecognitionScript.devanagiri` recognized both Devanagari lines of Bhagavad-gita 7.4 (`भूमिरापोऽनलो वायुः खं मनो बुद्धिरेव च।` and `अहड्कार इतीयं में भिन्ना प्रकृतिरष्टधा ॥ ४ ॥`, `langs=[]` after filtering `und`).
+- `flutter test` on Windows host → `NOT RUN` again after confirming host `pdfium_dart` hook blocker (missing MSVC `VC.Tools.x86.x64`).
+**Verified behavior:** Android device `2312FRAFDI` successfully runs on-device Devanagari OCR with the added Gradle module; single-script `latin` and `devanagari` modes plumbed through service, extraction service, and cubit; iOS capability reports Latin-only and maps Devanagari requests to `OcrStatus.unsupported`.
+**Known limitations / risks:** Mixed English+IAST+Devanagari pages still need OCR-2's `mergeScripts` + `orderForReading` and 2400 px rendering; Sanskrit is experimental in ML Kit (2 minor glyph substitutions observed on synthetic 7.4 verse: `ङ्`→`ड्`, `मे`→`में`); `recognizedLanguages` returned empty/`und` for Sanskrit.
+**Guide corrections made:** Added `> Corrected 2026-11-29:` note in `docs/OCR_DEVANAGARI_MULTISCRIPT_GUIDE.md` (`Failure` vs `AppFailure`, `docs/` guide paths).
+**Next task:** Start **OCR-2** (2400 px proportional rendering, `mergeScripts` + `orderForReading`, `OcrScriptMode.auto` dual-pass orchestration, OCR cache, and unit/service tests) after user confirms §13 defaults.
 
 ## 2026-11-29 — UI 03 — Gemini 4 Hydrogen (High)
 **Goal:** Fix D1–D8 in the PDF Reader view, OCR/Text passage sheet, and Reading Tone sheet; add reader action registry + hamburger drawer, selectable/expandable context, Edit toggle, Paragraph→single line with Undo, and inline Copy feedback (`docs/ui/UI_03_READER_VIEW_OCR_SHEET.md`).
@@ -364,6 +428,144 @@ Record exact commands and actual results. Use `Not run` when a check was not exe
 **Known limitations / risks:** Host-side `flutter test` cannot run until MSVC Build Tools are installed on Windows (or tests run on Linux/macOS CI); physical-device UI/TalkBack checks and golden screenshots need device/host test execution.
 **Guide corrections made:** Corrected `docs/ui/UI_03_READER_VIEW_OCR_SHEET.md` guide paths (`docs/` instead of `docs/package_guides/`), `UI_00` section references (§7 + `BLOC_ROUTING_STORAGE_GUIDE.md`), and reused existing `#5B56BC`/`#3A33B8` AI gradient tokens; documented `SelectionArea.onSelectionChanged(SelectedContent?)` (`package:flutter/rendering.dart`) and `AdaptiveTextSelectionToolbar.buttonItems`.
 **Next task:** Run unit/widget tests on an environment with MSVC Build Tools (or Linux/macOS CI), perform manual device verification on Android, and proceed to **UI_02** or **P3** when requested.
+
+## 2026-11-29 — OCR-2 — 2400 px rendering, Auto merge/order, and caching
+**Goal:** Finish the multi-script OCR pipeline from `OCR_DEVANAGARI_MULTISCRIPT_GUIDE` §5–§6: render pages at a 2400 px long side with a pixel cap, merge Latin + Devanagari detections, order them for reading, expose Auto mode end-to-end, and cache results so unchanged pages are not re-recognized.
+**Changed files:**
+- `lib/features/ocr/domain/services/ocr_render_size.dart` (new)
+- `lib/features/ocr/domain/services/ocr_text_merge.dart` (new)
+- `lib/features/ocr/domain/services/ocr_result_cache.dart` (new)
+- `lib/features/ocr/data/services/ml_kit_ocr_service.dart`
+- `lib/features/ocr/domain/services/pdf_ocr_service.dart`
+- `lib/app/di/injection.dart`
+- `lib/features/text_selection/presentation/cubit/text_selection_cubit.dart`
+- `test/features/ocr/ocr_render_size_test.dart` (new)
+- `test/features/ocr/ocr_text_merge_test.dart` (new)
+- `test/features/ocr/ocr_result_cache_test.dart` (new)
+- `test/features/ocr/ocr_capabilities_and_service_test.dart`
+**Dependencies added/changed:** None.
+**Commands run (exact result):**
+- `dart format lib test/features/ocr` → OK (12 files, 1 changed)
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter test test/features/ocr` → FAILED (code 1) because the Windows host lacks MSVC `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` required by `pdfium_dart 0.4.4` native asset hooks
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 63.6s)
+- `flutter build web --release` → OK (`build/web` built in 95.5s)
+**Verified behavior:** `resolveOcrRenderSize` scales portrait/landscape pages to a 2400 px long side and caps pixel count for near-square pages; `mergeScripts` prefers genuine Devanagari lines on overlap and avoids duplicates; `orderForReading` groups by baseline and orders rows top-to-bottom; `MlKitOcrService` now runs both available recognizers concurrently in `OcrScriptMode.auto`, joins rows, records scripts/languages, and caches success/empty results by `(book, path, page, mode, engine version, file version)`. A second identical request reuses the cached result; `clearCache(bookId:)` invalidates it. The cubit default OCR mode is now `Auto` per guide §13.
+**Known limitations / risks:** Multi-column pages are still ordered by rows rather than detected columns. Very tall verse boxes can fall below the 0.5 overlap threshold. Auto mode increases peak memory by running two recognizers concurrently; sequential execution can be added if low-end device testing shows stalls. OCR-3 will add the visible language menu, Devanagari fallback font, and explicit punctuation cleanup with Undo.
+**Next task:** Begin **OCR-3** (sheet language menu with remembered preference, Devanagari fallback font, optional danda cleanup action, and reader-states UI) after host tests are runnable or a device smoke check is performed.
+
+## 2026-11-29 — OCR-3 — Sheet language UI, fallback font, and danda cleanup
+**Goal:** Extend the OCR passage sheet with an OCR language menu (Auto / English-Latin / Hindi-Marathi-Sanskrit / disabled Enhanced), remembered global preference, Re-scan with Undo, source + detected-language chips, honest loading/empty/error states including manual entry, a bundled Noto Sans Devanagari fallback font, and an explicit undoable danda cleanup action (OCR_DEVANAGARI_MULTISCRIPT_GUIDE §7, §10).
+**Changed files:**
+- `pubspec.yaml` (asset + font registration)
+- `assets/fonts/NotoSansDevanagari-Variable.ttf` (new, 641,944 B, OFL)
+- `assets/fonts/OFL-NotoSansDevanagari.txt` (new)
+- `lib/core/design_system/app_text.dart` (Devanagari fallback family on all text styles)
+- `lib/core/design_system/widgets/source_chip.dart` (mode + detected languages)
+- `lib/features/ocr/data/services/ml_kit_ocr_service.dart` (honest unavailable notes)
+- `lib/features/text_selection/domain/text_transforms.dart` (`cleanDevanagariPunctuation`)
+- `lib/features/text_selection/presentation/cubit/text_selection_cubit.dart` (`prefs`, `setOcrMode`, `canRescan`, `rescanOcr`, `cleanupDevanagariPunctuation`, clearer OCR state messages)
+- `lib/features/text_selection/presentation/widgets/passage_editor.dart` (cleanup action button)
+- `lib/features/text_selection/presentation/widgets/text_selection_sheet.dart` (language menu, chips, manual entry, error/empty copy)
+- `lib/app/di/injection.dart` (inject `SharedPreferences` into `TextSelectionCubit`)
+- `test/features/text_selection/domain/text_transforms_test.dart` (cleanup cases + `toSingleLine` Devanagari preservation)
+- `test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart` (preference persistence, rescan Undo, cleanup Undo)
+**Dependencies added/changed:** No Dart packages added; bundled Google Fonts Noto Sans Devanagari variable TTF under OFL (license file included).
+**Commands run (exact result):**
+- `dart format lib test/features/text_selection` → OK (96 files, 3 changed)
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter test test/features/text_selection/domain/text_transforms_test.dart test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart` → FAILED (code 1) due to the same Windows host `pdfium_dart` native-asset hook
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 106.8s; rebuilt after final semantics fix in 43.7s)
+- `flutter build web --release` → OK (`build/web` built in 105.1s)
+**Verified behavior (static):** The sheet header now exposes an overflow menu with Re-scan and all four OCR mode choices; unavailable modes are disabled with a platform reason. The globally remembered mode is restored when a new cubit is created, and Re-scan pushes the previous passage onto the Undo stack. The source chip shows the active mode and detected languages. Loading/empty messages name the language; unsupported-platform errors offer manual entry. All `AppText` styles include `NotoSansDevanagari` before the generic fallback, so editor/context/viewer render Devanagari consistently. `cleanDevanagariPunctuation` converts line-end `|`/`I`/`||`/`II` only after a Devanagari code point and is idempotent; it is exposed as an explicit button with Undo and never applied automatically.
+**Known limitations / risks:** The bundled variable Noto Sans Devanagari TTF is ~642 KB (guide prefers a static subset; can be replaced later without API changes). The language menu changes the remembered mode but does not auto-re-scan; the user must choose Re-scan (this avoids surprise OCR cost). Enhanced (cloud) is shown disabled since OCR-6 requires explicit approval. Host widget/unit tests are still unrun; Android device smoke verification for the new UI and font is `NOT RUN`.
+**Next task:** Begin **OCR-4** (native-text quality detection with `assessNativeText` and an OCR suggestion on broken-text pages), and install MSVC Build Tools or use Linux/macOS CI to actually execute the accumulated unit/widget tests.
+
+## 2026-11-29 — OCR-4 — Native-text quality gate and OCR routing
+**Goal:** Stop trusting broken PDF text layers (legacy fonts, missing `ToUnicode`, matra-order damage). Run a conservative on-device quality check before using native text, route suspicious selections to OCR, and explain why (OCR_DEVANAGARI_MULTISCRIPT_GUIDE §8, §11).
+**Changed files:**
+- `lib/features/text_selection/domain/native_text_quality.dart` (new) — `TextQuality` + `assessNativeText`
+- `lib/features/text_selection/domain/models/native_text_assessment.dart` (new)
+- `lib/features/text_selection/domain/services/text_extraction_service.dart` (`assessPageText` API)
+- `lib/features/text_selection/data/services/text_extraction_service_impl.dart` (quality gate, page assessment, OCR fallback notes)
+- `lib/features/text_selection/presentation/cubit/text_selection_cubit.dart` (`_lastRequest` shared by selection + OCR so Re-scan works from either)
+- `lib/features/text_selection/presentation/widgets/text_selection_sheet.dart` (`_NotesBanner` with Run OCR offer)
+- `test/features/text_selection/domain/native_text_quality_test.dart` (new)
+- `test/features/text_selection/data/text_extraction_quality_test.dart` (new)
+- `test/features/text_selection/presentation/text_selection_sheet_test.dart`, `text_selection_cubit_test.dart` (fakes updated for new interface)
+**Dependencies added/changed:** None.
+**Commands run (exact result):**
+- `dart format lib test/features/text_selection` → OK (100 files, 5 changed)
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter test test/features/text_selection/domain/native_text_quality_test.dart` → FAILED (code 1) due to the same Windows host `pdfium_dart` native-asset hook
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 38.6s)
+- `flutter build web --release` → OK (`build/web` built in 71.5s)
+**Verified behavior (static):** `assessNativeText` returns `empty` for blank text, `suspicious` for U+FFFD, >2% private-use code points, matra-first words on passages of ≥10 words, and short text on image-dominated pages; clean Latin and clean Devanagari (with dandas and digits) remain `ok`. `assessPageText` opens the PDF, calls `page.ensureLoaded()` then `loadText()`, and returns a `NativeTextAssessment` with a user-facing reason. `extractFromSelection` now routes a suspicious selection to OCR automatically and prepends a note naming the reason; a clean selection on a broken/empty page is preserved (not silently replaced) but gets an OCR suggestion note and no unreliable native context. The sheet shows these notes in an info banner with a **Run OCR** action when the passage came from native text. Re-scan is available after a selection-based passage too.
+**Known limitations / risks:** Thresholds (2% PUA, 5% matra-first, 20-char image page) are from the guide and still need tuning against real legacy-font PDFs; this is explicitly called for in §8. No image-count API was available in pdfrx, so `pageHasImages` is exposed on `assessNativeText` but `assessPageText` passes the default `false` — image-dominated pages are only caught when the text layer is empty. No real-device or host test execution; all new tests are written but unrun on this host.
+**Next task at the time:** Begin **OCR-5** (region OCR: "Select area" on the page, cropped rendering + OCR, compare against whole-page OCR), and install MSVC Build Tools or use Linux/macOS CI to execute the accumulated unit/widget tests.
+
+## 2026-11-29 — OCR-6 — Opt-in Enhanced cloud/vision OCR foundation
+**Goal:** Implement OCR-6 as a reusable AI/vision foundation, not an OCR-only config. Keep cloud OCR opt-in/off by default, show an exact-image consent preview, support per-provider Remember with revocation in Settings, send the exact same PNG bytes approved by the user, label AI output clearly, never auto-fallback to on-device OCR, and harden redaction/cancellation.
+**Changed files:**
+- `lib/features/ai/domain/models/ai_provider_config.dart` (new) — non-secret provider config, base-URL validation, vision readiness/certainty fields
+- `lib/features/ai/domain/repositories/ai_provider_settings_repository.dart` (new) — SharedPreferences persistence for non-secret vision provider config
+- `lib/features/ai/domain/services/vision_ocr_service.dart` (new) — app-owned OCR vision boundary
+- `lib/features/ai/data/services/vision_ocr_transport.dart` (new) — Dio-backed OpenAI-compatible chat-completions transport; per-request auth; no body logging
+- `lib/features/ai/data/services/open_ai_compatible_vision_ocr_service.dart` (new) — image size guard, provider/key checks, data URI request, transcription extraction, cancelled/unsupported/failed mapping, AI-transcription notes
+- `lib/features/ai/presentation/widgets/vision_provider_settings_card.dart` (new) — Settings UI for provider name/base URL/model/key, disable toggle, Forget approval, remove provider
+- `lib/features/ocr/data/services/pdf_ocr_image_renderer.dart` (new) — pdfrx page/region PNG renderer; exact bytes used for preview and request; upload pixel cap
+- `lib/features/ocr/domain/services/enhanced_ocr_settings.dart` (new) — `askEveryTime` default, per-provider remember, revoke/disable
+- `lib/features/text_selection/presentation/widgets/enhanced_ocr_consent_dialog.dart` (new) — exact image preview, provider/model disclosure, Send once / Always / Cancel
+- `lib/features/text_selection/presentation/controllers/enhanced_ocr_flow.dart` (new) — renderer + consent + provider readiness orchestration before cubit call
+- `lib/features/ocr/domain/models/ocr_page_result.dart`, `lib/features/text_selection/domain/models/extracted_text_passage.dart` — `providerId`/`modelId`
+- `lib/features/ocr/domain/services/ocr_render_size.dart`, `lib/features/ocr/data/services/ml_kit_ocr_service.dart` — shared `defaultOcrLongSidePx`
+- `lib/features/text_selection/domain/services/text_extraction_service.dart`, `data/services/text_extraction_service_impl.dart` — `extractViaEnhancedOcr` interface/impl, optional `VisionOcrService`, `CancelToken`
+- `lib/features/text_selection/presentation/cubit/text_selection_cubit.dart` — `runEnhancedOcr`, `lastEnhancedRequest`, `previousPassageText`, cancel-token plumbing, no silent downgrade on enhanced re-scan
+- `lib/features/text_selection/presentation/widgets/text_selection_sheet.dart` — Enhanced callback, AI Transcription title, on-device comparison card, enhanced retry routing, provider/model source chip
+- `lib/core/design_system/widgets/source_chip.dart` — `Enhanced OCR · <model>` label
+- `lib/features/pdf_reader/presentation/screens/pdf_reader_screen.dart` — exact PNG enhanced flow wiring and sheet callbacks
+- `lib/features/settings/presentation/settings_screen.dart`, `lib/app/di/injection.dart` — Settings card and GetIt registrations
+- `lib/core/utils/app_logger.dart`, `lib/core/network/interceptors/redacted_logging_interceptor.dart` (existing) — data-URI/base64 sanitization and sensitive-header redaction preserved; logger now sanitizes error/stack objects too
+- Tests: `test/features/ai/vision_ocr_service_test.dart`, `test/features/ocr/enhanced_ocr_settings_test.dart`, updated text-selection fakes/tests
+- `docs/IMPLEMENTATION_PROGRESS.md`
+**Dependencies added/changed:** None. Reused existing `dio`, `shared_preferences`, `flutter_secure_storage`, `pdfrx`, and design-system widgets.
+**Commands run (exact result):**
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → initial OCR-6 check found 2 errors in `pdf_ocr_image_renderer.dart` (`resolveOcrRenderSize`/`resolveOcrRegionRender` undefined); fixed by importing them from `ocr_render_size.dart`
+- `dart format lib test` → OK (128 files, 15 changed)
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader test/features/ai` → `No issues found!` (code 0)
+- `flutter test test/features/ai/vision_ocr_service_test.dart test/features/ocr/enhanced_ocr_settings_test.dart test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart test/features/text_selection/presentation/text_selection_sheet_test.dart test/features/text_selection/data/text_extraction_quality_test.dart` → FAILED (code 1, environment) on Windows host due to `pdfium_dart 0.4.4` native hook requiring MSVC `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 44.4s; rebuilt after settings “Forget approval” action in 29.5s)
+- `flutter build web --release` → OK (`build/web` built in 72.7s)
+**Verified behavior (static/build):** Enhanced OCR is off by default (`askEveryTime`) and disabled mode blocks the flow. Consent dialog shows the exact rendered PNG preview and names provider/model; `Send once` and `Always for this provider` are explicit actions, and Settings exposes disable/remove/Forget approval. The same PNG bytes rendered for consent are passed to `VisionOcrService`. `OpenAiCompatibleVisionOcrService` returns AI-labeled success with preserved Unicode, maps missing key/provider to unsupported, maps cancel to cancelled, and never invokes on-device OCR. `AppLogger` redacts data-URI/base64 payloads and credentials in message/error/stack strings; request bodies remain unlogged by the transport/redacted logging interceptor. Cubit stores previous on-device text for comparison/undo and refuses to silently re-scan an enhanced result as on-device OCR. Source chip shows `Enhanced OCR · <model>` and AI transcription header/notes label the result as AI-transcribed.
+**Known limitations / risks:** No live provider smoke was run because no configured vision provider/API key was available; OCR-6 correctness against a real provider is **NOT RUN**. Host `flutter test` remains blocked by Windows `pdfium_dart` native hook. No Android device was connected for consent/cancel/revoke UI smoke (`2312FRAFDI` not present in `flutter devices`). The vision provider card currently manages one configured vision provider (sufficient for OCR-6 opt-in) and should be extended when P3 multi-provider/model discovery lands. OCR-5 corpus comparison and region-OCR device smoke remain **NOT RUN**.
+**Next task:** Run the OCR-6 and accumulated OCR/text-selection tests in Linux/macOS CI or on a host with MSVC Build Tools, then perform an Android smoke on `2312FRAFDI`: configure a vision provider, verify consent preview/Send once/Always/Forget approval/Disable, verify cancel, verify AI label + no auto-fallback, and verify no base64/key leakage in logs. Do not claim OCR-6 live-provider behavior until that smoke is executed.
+
+## 2026-11-29 — OCR-5 — Region OCR ("Select area")
+**Goal:** Let the user drag a rectangle on the currently displayed PDF page, render only that crop at OCR resolution, run the same on-device Multi-script/ML Kit pipeline on it, label the result as area OCR, and keep it separate from whole-page OCR in cache and Re-scan (guide §6, §10, §11, §12). Enhanced cloud OCR remains disabled; no text is silently corrected.
+**Changed files:**
+- `lib/features/ocr/domain/models/ocr_region.dart` (new) — page-point rectangle, validity check, stable rounded cache key, page clamping
+- `lib/features/ocr/domain/services/ocr_render_size.dart` (`resolveOcrRegionRender`: crop long side ~2400 px, virtual full-page side capped at 12000 px)
+- `lib/features/ocr/domain/services/ocr_result_cache.dart` (`OcrCacheKey.region`; crops are separate cache entries)
+- `lib/features/ocr/domain/models/ocr_page_result.dart` (`OcrPageResult.region`)
+- `lib/features/ocr/domain/services/pdf_ocr_service.dart` (`recognizeRegion`)
+- `lib/features/ocr/data/services/ml_kit_ocr_service.dart` (shared `recognizePage`/`recognizeRegion` path, cropped `page.render(x/y/width/height, fullWidth/fullHeight)`, region notes/logging, region threaded through cache and every result)
+- `lib/features/text_selection/domain/services/text_extraction_service.dart`, `data/services/text_extraction_service_impl.dart` (`extractFromRegion`, region carried into `ExtractedTextPassage`)
+- `lib/features/text_selection/domain/models/extracted_text_passage.dart` (`region` field/copyWith/props)
+- `lib/features/text_selection/presentation/cubit/text_selection_cubit.dart` (`runRegionOcr`, `_lastRegionRequest`, region-aware `canRescan`/`rescanOcr`, clear on reset)
+- `lib/features/pdf_reader/presentation/screens/pdf_reader_screen.dart` ("Select area for OCR" action and context-menu entry, overlay wiring, region OCR sheet flow)
+- `lib/features/pdf_reader/presentation/widgets/reader_action.dart`, `region_selection_overlay.dart` (new), `lib/core/design_system/widgets/source_chip.dart`, `lib/features/text_selection/presentation/widgets/text_selection_sheet.dart`
+- `test/features/ocr/ocr_region_test.dart` (new), `test/features/ocr/ocr_capabilities_and_service_test.dart`, `test/features/text_selection/data/text_extraction_quality_test.dart`, `test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart`, `test/features/text_selection/presentation/text_selection_sheet_test.dart`, `test/features/pdf_reader/presentation/reader_action_registry_test.dart`, `reader_chrome_test.dart`
+- `docs/IMPLEMENTATION_PROGRESS.md`
+**Dependencies added/changed:** None.
+**Commands run (exact result):**
+- `dart format lib test` → OK (116 files, 9 changed)
+- `dart analyze lib test/features/ocr test/features/text_selection test/features/pdf_reader` → `No issues found!` (code 0)
+- `flutter test test/features/ocr/ocr_region_test.dart test/features/ocr/ocr_capabilities_and_service_test.dart test/features/text_selection/data/text_extraction_quality_test.dart test/features/text_selection/presentation/cubit/text_selection_cubit_test.dart` → FAILED (code 1) due to the same Windows host `pdfium_dart 0.4.4` native-asset hook (`VC.Tools.x86.x64` missing)
+- `flutter build apk --debug` → OK (`app-debug.apk` built in 40.6s)
+- `flutter build web --release` → OK (`build/web` built in 80.5s)
+**Verified behavior (static):** Region coordinates are stored in rotated PDF page points with top-left origin and are clamped to page bounds before rendering. The drag overlay stores document-space points, converts through the current page layout so zoom/pan does not distort the crop, draws the rectangle with handles, and offers Run OCR/Cancel. New service tests assert region render/caching separation, the "Cropped OCR from the selected area." note, and failure without renderer invocation for a tiny drag; new render-size tests assert the 2400 px crop target and 12000 px virtual-page cap (written, unrun on this host). `ExtractedTextPassage` carries the crop into the sheet, the source chip appends "· Area", and Re-scan reuses the same crop with the previous result kept undoable. Temp PNG files and `PdfImage`/`PdfDocument` resources remain disposed in `finally`; whole-page OCR behavior, global remembered mode, and the disabled Enhanced cloud option are unchanged.
+**Known limitations / risks:** The guide §12 gate — "Cropped verse OCR beats whole-page OCR on the corpus" — is **NOT RUN**; no ≥20-image corpus comparison was executed, so no accuracy/runtime advantage is claimed. Host unit/widget tests are written but unrun because of the Windows `pdfium_dart` native-hook blocker. Android device smoke for the new overlay and cropped render is **NOT RUN** (debug APK built only). The current crop is axis-aligned in the rotated page coordinate system; skewed/rotated text uses the page's own rotation but has no deskew step. Reading-order mapping of returned boxes back to viewer coordinates is not exposed in the UI; the passage text is normalized the same way as whole-page OCR.
+**Next task at the time:** Run the accumulated `flutter test` suite in Linux/macOS CI or after installing MSVC Build Tools, then perform the OCR-5 corpus comparison and an Android device smoke check on `2312FRAFDI`. OCR-6 began only after explicit user approval.
 
 ## Resolved issues & Known risks
 

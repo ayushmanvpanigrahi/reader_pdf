@@ -14,8 +14,15 @@ import '../../features/library/data/repositories/reading_progress_repository_imp
 import '../../features/library/domain/cover/cover_thumbnail_service.dart';
 import '../../features/library/domain/repositories/book_repository.dart';
 import '../../features/library/domain/repositories/reading_progress_repository.dart';
+import '../../features/ai/data/services/open_ai_compatible_vision_ocr_service.dart';
+import '../../features/ai/data/services/vision_ocr_transport.dart';
+import '../../features/ai/domain/repositories/ai_provider_settings_repository.dart';
+import '../../features/ai/domain/services/vision_ocr_service.dart';
 import '../../features/library/presentation/cubit/library_cubit.dart';
 import '../../features/ocr/data/services/ml_kit_ocr_service.dart';
+import '../../features/ocr/data/services/pdf_ocr_image_renderer.dart';
+import '../../features/ocr/domain/services/enhanced_ocr_settings.dart';
+import '../../features/ocr/domain/services/ocr_result_cache.dart';
 import '../../features/ocr/domain/services/pdf_ocr_service.dart';
 import '../../features/pdf_reader/presentation/cubit/pdf_reader_cubit.dart';
 import '../../features/text_selection/data/services/text_extraction_service_impl.dart';
@@ -118,13 +125,60 @@ Future<void> setupInjection({
   }
 
   // OCR and Text Extraction Services
+  if (!getIt.isRegistered<IOcrResultCache>()) {
+    getIt.registerLazySingleton<IOcrResultCache>(
+      () => InMemoryOcrResultCache(),
+    );
+  }
+
   if (!getIt.isRegistered<IPdfOcrService>()) {
-    getIt.registerLazySingleton<IPdfOcrService>(() => MlKitOcrService());
+    getIt.registerLazySingleton<IPdfOcrService>(
+      () => MlKitOcrService(cache: getIt<IOcrResultCache>()),
+    );
+  }
+
+  // Shared AI/vision foundation (OCR-6 and reusable by P3/P4).
+  if (!getIt.isRegistered<IAiProviderSettingsRepository>()) {
+    getIt.registerLazySingleton<IAiProviderSettingsRepository>(
+      () => AiProviderSettingsRepository(prefs: getIt<SharedPreferences>()),
+    );
+  }
+
+  if (!getIt.isRegistered<EnhancedOcrSettings>()) {
+    getIt.registerLazySingleton<EnhancedOcrSettings>(
+      () => EnhancedOcrSettings(prefs: getIt<SharedPreferences>()),
+    );
+  }
+
+  if (!getIt.isRegistered<IPdfOcrImageRenderer>()) {
+    getIt.registerLazySingleton<IPdfOcrImageRenderer>(
+      () => const PdfrxOcrImageRenderer(),
+    );
+  }
+
+  if (!getIt.isRegistered<VisionOcrTransport>()) {
+    getIt.registerLazySingleton<VisionOcrTransport>(
+      () => OpenAiCompatibleVisionOcrTransport(client: getIt<DioClient>()),
+    );
+  }
+
+  if (!getIt.isRegistered<VisionOcrService>()) {
+    getIt.registerLazySingleton<VisionOcrService>(
+      () => OpenAiCompatibleVisionOcrService(
+        settings: getIt<IAiProviderSettingsRepository>(),
+        secretStore: (providerId) =>
+            getIt<ISecureStorageService>().getApiKey(providerId),
+        transport: getIt<VisionOcrTransport>(),
+      ),
+    );
   }
 
   if (!getIt.isRegistered<ITextExtractionService>()) {
     getIt.registerLazySingleton<ITextExtractionService>(
-      () => TextExtractionServiceImpl(ocrService: getIt<IPdfOcrService>()),
+      () => TextExtractionServiceImpl(
+        ocrService: getIt<IPdfOcrService>(),
+        visionOcrService: getIt<VisionOcrService>(),
+      ),
     );
   }
 
@@ -132,6 +186,7 @@ Future<void> setupInjection({
     getIt.registerFactory<TextSelectionCubit>(
       () => TextSelectionCubit(
         extractionService: getIt<ITextExtractionService>(),
+        prefs: getIt<SharedPreferences>(),
       ),
     );
   }

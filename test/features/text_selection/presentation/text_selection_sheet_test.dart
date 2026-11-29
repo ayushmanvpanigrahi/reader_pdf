@@ -1,9 +1,16 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_reader/core/design_system/design_system.dart';
+import 'package:pdf_reader/features/ocr/domain/models/ocr_capabilities.dart';
 import 'package:pdf_reader/features/ocr/domain/models/ocr_page_result.dart';
+import 'package:pdf_reader/features/ocr/domain/models/ocr_region.dart';
 import 'package:pdf_reader/features/text_selection/domain/clipboard_port.dart';
 import 'package:pdf_reader/features/text_selection/domain/models/extracted_text_passage.dart';
+import 'package:pdf_reader/features/text_selection/domain/models/native_text_assessment.dart';
+import 'package:pdf_reader/features/text_selection/domain/native_text_quality.dart';
 import 'package:pdf_reader/features/text_selection/domain/services/text_extraction_service.dart';
 import 'package:pdf_reader/features/text_selection/presentation/cubit/text_selection_cubit.dart';
 import 'package:pdf_reader/features/text_selection/presentation/widgets/context_viewer.dart';
@@ -37,7 +44,39 @@ class _FakeExtractionService implements ITextExtractionService {
     required String filePath,
     required int pageNumber,
     OcrScript script = OcrScript.latin,
+    OcrScriptMode? mode,
   }) async => passage;
+
+  @override
+  Future<ExtractedTextPassage> extractFromRegion({
+    required String bookId,
+    required String filePath,
+    required int pageNumber,
+    required OcrRegion region,
+    OcrScript script = OcrScript.latin,
+    OcrScriptMode? mode,
+  }) async => passage;
+
+  @override
+  Future<ExtractedTextPassage> extractViaEnhancedOcr({
+    required String bookId,
+    required int pageNumber,
+    required Uint8List imagePng,
+    required String providerId,
+    required String modelId,
+    OcrRegion? region,
+    CancelToken? cancelToken,
+  }) async => passage;
+
+  @override
+  Future<NativeTextAssessment> assessPageText({
+    required String filePath,
+    required int pageNumber,
+  }) async => NativeTextAssessment(
+    quality: TextQuality.ok,
+    reason: null,
+    text: 'Full page context around ${passage.selectedText}',
+  );
 
   @override
   String? extractSurroundingContext({

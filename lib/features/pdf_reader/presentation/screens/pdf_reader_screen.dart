@@ -9,13 +9,19 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../../app/di/injection.dart';
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/tap_to_toggle.dart';
+import '../../../ai/domain/repositories/ai_provider_settings_repository.dart';
 import '../../../library/domain/models/book.dart';
+import '../../../ocr/data/services/pdf_ocr_image_renderer.dart';
+import '../../../ocr/domain/models/ocr_region.dart';
+import '../../../ocr/domain/services/enhanced_ocr_settings.dart';
+import '../../../text_selection/presentation/controllers/enhanced_ocr_flow.dart';
 import '../../../text_selection/presentation/cubit/text_selection_cubit.dart';
 import '../../../text_selection/presentation/widgets/text_selection_sheet.dart';
 import '../cubit/pdf_reader_cubit.dart';
 import '../cubit/pdf_reader_state.dart';
 import '../widgets/pdf_controls_overlay.dart';
 import '../widgets/reader_action.dart';
+import '../widgets/region_selection_overlay.dart';
 import '../widgets/reader_menu_drawer.dart';
 import '../widgets/reading_tone_sheet.dart';
 import '../widgets/reading_tone_matrices.dart';
@@ -33,9 +39,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final PdfReaderCubit _cubit;
   late final TextSelectionCubit _selectionCubit;
+  late final EnhancedOcrFlow _enhancedFlow;
   late final PdfViewerController _pdfController;
   bool _isInitialLoad = true;
   bool _isBookmarked = false;
+  bool _isSelectingOcrArea = false;
 
   Widget? _cachedViewer;
   String? _cachedBookId;
@@ -52,6 +60,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     _pdfController = PdfViewerController();
     _cubit = getIt<PdfReaderCubit>()..loadDocument(widget.bookId);
     _selectionCubit = getIt<TextSelectionCubit>();
+    _enhancedFlow = EnhancedOcrFlow(
+      renderer: getIt<IPdfOcrImageRenderer>(),
+      providerSettings: getIt<IAiProviderSettingsRepository>(),
+      consentSettings: getIt<EnhancedOcrSettings>(),
+    );
   }
 
   @override
@@ -90,6 +103,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           pageNumber: page,
           rawSelectedText: text,
         ),
+        onEnhancedOcrRequested: (region) => _requestEnhancedOcr(book, region),
         onExplainRequested: _showExplainPlaceholder,
       );
     } catch (_) {}
@@ -110,6 +124,66 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         filePath: book.filePath,
         pageNumber: page,
       ),
+      onEnhancedOcrRequested: (region) => _requestEnhancedOcr(book, region),
+      onExplainRequested: _showExplainPlaceholder,
+    );
+  }
+
+  void _toggleOcrAreaSelection() {
+    if (!_isOcrSupported) return;
+    setState(() => _isSelectingOcrArea = !_isSelectingOcrArea);
+  }
+
+  Future<void> _handleRegionOcr(Book book, OcrRegion region) async {
+    if (!mounted) return;
+    final page = _currentPageOrDefault();
+    setState(() => _isSelectingOcrArea = false);
+    _selectionCubit.runRegionOcr(
+      bookId: book.id,
+      filePath: book.filePath,
+      pageNumber: page,
+      region: region,
+    );
+    await showTextSelectionSheet(
+      context,
+      cubit: _selectionCubit,
+      onRetry: () => _selectionCubit.runRegionOcr(
+        bookId: book.id,
+        filePath: book.filePath,
+        pageNumber: page,
+        region: region,
+      ),
+      onEnhancedOcrRequested: (nextRegion) =>
+          _requestEnhancedOcr(book, nextRegion ?? region),
+      onExplainRequested: _showExplainPlaceholder,
+    );
+  }
+
+  Future<void> _requestEnhancedOcr(Book book, OcrRegion? region) async {
+    final page = _currentPageOrDefault();
+    final prepared = await _enhancedFlow.prepare(
+      context: context,
+      filePath: book.filePath,
+      pageNumber: page,
+      region: region,
+    );
+    if (prepared == null || !mounted) return;
+
+    _selectionCubit.runEnhancedOcr(
+      bookId: book.id,
+      filePath: book.filePath,
+      pageNumber: page,
+      imagePng: prepared.imagePng,
+      providerId: prepared.providerId,
+      modelId: prepared.modelId,
+      region: prepared.region,
+      cancelToken: prepared.cancelToken,
+    );
+    await showTextSelectionSheet(
+      context,
+      cubit: _selectionCubit,
+      onEnhancedOcrRequested: (nextRegion) =>
+          _requestEnhancedOcr(book, nextRegion),
       onExplainRequested: _showExplainPlaceholder,
     );
   }
@@ -238,6 +312,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 onPressed: () {
                   params.dismissContextMenu();
                   _handlePageOcr(book);
+                },
+              ),
+            );
+            items.add(
+              ContextMenuButtonItem(
+                type: ContextMenuButtonType.custom,
+                label: 'Select area for OCR',
+                onPressed: () {
+                  params.dismissContextMenu();
+                  if (!mounted) return;
+                  setState(() => _isSelectingOcrArea = true);
                 },
               ),
             );
@@ -431,12 +516,14 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               scrollDirection: state.scrollDirection,
               isBookmarked: _isBookmarked,
               isOcrSupported: _isOcrSupported,
+              isOcrAreaSelection: _isSelectingOcrArea,
               onOpenTone: () => showReadingToneSheet(
                 context,
                 currentMode: state.readingMode,
                 onSelectMode: _cubit.setReadingMode,
               ),
               onRunOcr: () => _handlePageOcr(book),
+              onSelectOcrArea: _toggleOcrAreaSelection,
               onToggleBookmark: () {
                 setState(() => _isBookmarked = !_isBookmarked);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -469,6 +556,18 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     onTap: _cubit.toggleControls,
                     child: RepaintBoundary(child: viewerWidget),
                   ),
+                  if (_isSelectingOcrArea && _isOcrSupported)
+                    Positioned.fill(
+                      child: RegionSelectionOverlay(
+                        controller: _pdfController,
+                        pageNumber: _currentPageOrDefault(),
+                        onRun: (region) => _handleRegionOcr(book, region),
+                        onCancel: () {
+                          if (!mounted) return;
+                          setState(() => _isSelectingOcrArea = false);
+                        },
+                      ),
+                    ),
                   PdfControlsOverlay(
                     book: book,
                     state: state,

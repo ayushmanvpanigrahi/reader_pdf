@@ -17,6 +17,7 @@ class PassageEditor extends StatelessWidget {
     required this.onChanged,
     required this.onConvertToSingleLine,
     required this.onUndo,
+    this.onCleanupDevanagari,
   });
 
   final String text;
@@ -29,6 +30,7 @@ class PassageEditor extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onConvertToSingleLine;
   final VoidCallback onUndo;
+  final VoidCallback? onCleanupDevanagari;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +53,7 @@ class PassageEditor extends StatelessWidget {
                 padding: const EdgeInsets.only(right: Space.xs),
                 child: Semantics(
                   button: true,
-                  label: 'Undo single-line conversion',
+                  label: 'Undo passage edit',
                   child: ActionChip(
                     avatar: Icon(
                       Icons.undo,
@@ -69,6 +71,17 @@ class PassageEditor extends StatelessWidget {
                     ),
                     backgroundColor: colors.surfaceContainerHigh,
                   ),
+                ),
+              ),
+            if (onCleanupDevanagari != null)
+              IconButton(
+                onPressed: text.isEmpty ? null : onCleanupDevanagari,
+                tooltip: 'Clean Devanagari punctuation',
+                icon: const Icon(Icons.auto_fix_high_outlined),
+                iconSize: ControlSize.iconMd,
+                constraints: const BoxConstraints(
+                  minWidth: ControlSize.minTouchTarget,
+                  minHeight: ControlSize.minTouchTarget,
                 ),
               ),
             IconButton(
